@@ -43,10 +43,10 @@ Dokumen ini disusun untuk membantu Anda mempelajari arsitektur microservice sede
 
 | Hari | Fokus | Output utama |
 |---|---|---|
-| Hari 1 | Arsitektur, setup repo, proto repository | Workspace multi-repo siap |
-| Hari 2 | Product Service dengan NestJS + Sequelize | CRUD produk + database |
-| Hari 3 | Order Service + gRPC client | Order bisa validasi stok |
-| Hari 4 | gRPC server product + Kafka | Order event mengurangi stok |
+| Hari 1 | Product Service HTTP | CRUD produk + database |
+| Hari 2 | Order Service dan Proto | Service order dasar + shared contract |
+| Hari 3 | Komunikasi gRPC | Order bisa validasi stok |
+| Hari 4 | Event dengan Kafka | Order event mengurangi stok |
 | Hari 5 | API Gateway NestJS + Fastify | Single entry point |
 | Hari 6 | Docker Compose + Git Submodules | Semua service jalan bersama |
 | Hari 7 | Integrasi, test, troubleshooting | Sistem end-to-end siap diuji |
@@ -110,10 +110,10 @@ microservices-nest/
 |---|---|
 | `docs/getting-started/pengenalan.md` | Dokumen ini — gambaran umum & arsitektur |
 | `docs/getting-started/instalasi.md` | Instalasi semua software yang dibutuhkan |
-| `docs/learning-path/hari-1-setup.md` | Hari 1: Setup workspace & proto repository |
-| `docs/learning-path/hari-2-product-service.md` | Hari 2: Product Service (NestJS + Sequelize) |
-| `docs/learning-path/hari-3-order-service.md` | Hari 3: Order Service + gRPC client |
-| `docs/learning-path/hari-4-grpc-kafka.md` | Hari 4: gRPC server & Kafka integration |
+| `docs/learning-path/hari-1-setup.md` | Hari 1: Product Service HTTP |
+| `docs/learning-path/hari-2-product-service.md` | Hari 2: Order Service dan Proto |
+| `docs/learning-path/hari-3-order-service.md` | Hari 3: Komunikasi gRPC |
+| `docs/learning-path/hari-4-grpc-kafka.md` | Hari 4: Event dengan Kafka |
 | `docs/learning-path/hari-5-api-gateway.md` | Hari 5: API Gateway (NestJS + Fastify) |
 | `docs/learning-path/hari-6-docker.md` | Hari 6: Dockerfile, Docker Compose & Git Submodules |
 | `docs/learning-path/hari-7-integrasi.md` | Hari 7: Integrasi, testing & troubleshooting |

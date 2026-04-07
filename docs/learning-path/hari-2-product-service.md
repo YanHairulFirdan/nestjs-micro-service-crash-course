@@ -291,6 +291,8 @@ Dengan begitu, pada Hari 3 kita bisa langsung memakai `join(process.cwd(), 'prot
 
 ## 2.12 Menyiapkan bootstrap minimal Order Service
 
+Agar klaim "dua service yang sama-sama bisa dijalankan" benar-benar masuk akal, Nest masih butuh registrasi module yang memuat controller order dan koneksi Sequelize.
+
 **File: `.env`**
 
 ```env
@@ -323,6 +325,56 @@ async function bootstrap() {
 }
 
 bootstrap();
+```
+
+**File: `src/modules/order/order.module.ts`**
+
+```typescript
+import { Module } from '@nestjs/common';
+import { SequelizeModule } from '@nestjs/sequelize';
+import { OrderController } from './order.controller';
+import { Order } from './order.model';
+import { OrderService } from './order.service';
+
+@Module({
+  imports: [SequelizeModule.forFeature([Order])],
+  controllers: [OrderController],
+  providers: [OrderService],
+  exports: [OrderService],
+})
+export class OrderModule {}
+```
+
+**File: `src/app.module.ts`**
+
+```typescript
+import { Module } from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { SequelizeModule } from '@nestjs/sequelize';
+import { OrderModule } from './modules/order/order.module';
+import { Order } from './modules/order/order.model';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
+    SequelizeModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        dialect: 'postgres',
+        host: config.get('DB_HOST'),
+        port: Number(config.get('DB_PORT') || 5432),
+        database: config.get('DB_NAME'),
+        username: config.get('DB_USER'),
+        password: config.get('DB_PASSWORD'),
+        autoLoadModels: true,
+        synchronize: true,
+        models: [Order],
+      }),
+    }),
+    OrderModule,
+  ],
+})
+export class AppModule {}
 ```
 
 Sampai di sini, Anda punya dua service yang sama-sama bisa dijalankan. Besok kita sambungkan secara sinkron.

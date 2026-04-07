@@ -136,6 +136,37 @@ export class ProductController {
 
 Pola untuk `OrderController` sama: ganti base URL dan path downstream-nya.
 
+**File: `src/modules/order/order.controller.ts`**
+
+```typescript
+import { Body, Controller, Get, Post } from '@nestjs/common';
+import { HttpService } from '@nestjs/axios';
+import { ConfigService } from '@nestjs/config';
+import { firstValueFrom } from 'rxjs';
+
+@Controller('api/orders')
+export class OrderController {
+  constructor(
+    private readonly http: HttpService,
+    private readonly config: ConfigService,
+  ) {}
+
+  @Get()
+  async findAll() {
+    const baseUrl = this.config.get<string>('ORDER_SERVICE_URL');
+    const response = await firstValueFrom(this.http.get(`${baseUrl}/api/orders`));
+    return response.data;
+  }
+
+  @Post()
+  async create(@Body() body: Record<string, unknown>) {
+    const baseUrl = this.config.get<string>('ORDER_SERVICE_URL');
+    const response = await firstValueFrom(this.http.post(`${baseUrl}/api/orders`, body));
+    return response.data;
+  }
+}
+```
+
 ## 5.8 Hal minimum yang perlu diverifikasi
 
 Setelah gateway hidup, cek tiga hal ini:

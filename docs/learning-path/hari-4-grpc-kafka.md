@@ -381,4 +381,4 @@ Ini lebih ringan dipelajari karena tiap lapisan muncul saat memang dibutuhkan.
 - `order-service` menerbitkan event `order.created`
 - `product-service` memproses event itu untuk mengurangi stok
 
-➡️ Lanjut ke **[Hari 5 — AppModule Lengkap, package.json, dan Script Build](./hari-5-api-gateway.md)**
+➡️ Lanjut ke **[Hari 5 — API Gateway](./hari-5-api-gateway.md)**
