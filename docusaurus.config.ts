@@ -2,37 +2,31 @@ import {themes as prismThemes} from 'prism-react-renderer';
 import type {Config} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
 
-// This runs in Node.js - Don't use client-side code here (browser APIs, JSX...)
-
 const config: Config = {
   title: 'Panduan Microservice NestJS',
-  tagline: 'Baseline dokumentasi Docusaurus',
+  tagline: 'Jalur belajar bertahap untuk membangun sistem microservice sederhana dengan NestJS.',
   favicon: 'img/favicon.ico',
 
-  // Future flags, see https://docusaurus.io/docs/api/docusaurus-config#future
   future: {
-    v4: true, // Improve compatibility with the upcoming Docusaurus v4
+    v4: true,
   },
 
-  // Set the production url of your site here
-  url: 'https://example.invalid',
-  // Set the /<baseUrl>/ pathname under which your site is served
-  // For GitHub pages deployment, it is often '/<projectName>/'
-  baseUrl: '/',
+  url: 'https://yanhairulfirdan.github.io',
+  baseUrl: '/nestjs-micro-service-crash-course/',
 
-  // GitHub pages deployment config.
-  // If you aren't using GitHub pages, you don't need these.
-  organizationName: 'panduan-microservice-nestjs',
-  projectName: 'panduan-microservice-nestjs',
+  organizationName: 'YanHairulFirdan',
+  projectName: 'nestjs-micro-service-crash-course',
 
   onBrokenLinks: 'throw',
+  markdown: {
+    hooks: {
+      onBrokenMarkdownLinks: 'warn',
+    },
+  },
 
-  // Even if you don't use internationalization, you can use this field to set
-  // useful metadata like html lang. For example, if your site is Chinese, you
-  // may want to replace "en" with "zh-Hans".
   i18n: {
-    defaultLocale: 'en',
-    locales: ['en'],
+    defaultLocale: 'id',
+    locales: ['id'],
   },
 
   presets: [
@@ -52,10 +46,11 @@ const config: Config = {
   ],
 
   themeConfig: {
-    // Replace with your project's social card
     image: 'img/docusaurus-social-card.jpg',
     colorMode: {
-      respectPrefersColorScheme: true,
+      defaultMode: 'light',
+      disableSwitch: true,
+      respectPrefersColorScheme: false,
     },
     navbar: {
       title: 'Panduan Microservice NestJS',
@@ -65,10 +60,25 @@ const config: Config = {
       },
       items: [
         {
-          type: 'docSidebar',
-          sidebarId: 'tutorialSidebar',
+          type: 'doc',
+          docId: 'intro',
           position: 'left',
-          label: 'Tutorial',
+          label: 'Mulai Belajar',
+        },
+        {
+          to: '/docs/category/learning-path',
+          position: 'left',
+          label: 'Learning Path',
+        },
+        {
+          to: '/docs/reference/glosarium',
+          position: 'left',
+          label: 'Glosarium',
+        },
+        {
+          href: 'https://github.com/YanHairulFirdan/nestjs-micro-service-crash-course',
+          position: 'right',
+          label: 'GitHub',
         },
       ],
     },
@@ -76,16 +86,33 @@ const config: Config = {
       style: 'dark',
       links: [
         {
-          title: 'Docs',
+          title: 'Belajar',
           items: [
             {
-              label: 'Tutorial',
+              label: 'Mulai dari Intro',
               to: '/docs/intro',
+            },
+            {
+              label: 'Hari 1: Setup',
+              to: '/docs/learning-path/hari-1-setup',
+            },
+          ],
+        },
+        {
+          title: 'Referensi',
+          items: [
+            {
+              label: 'Glosarium',
+              to: '/docs/reference/glosarium',
+            },
+            {
+              label: 'Repository GitHub',
+              href: 'https://github.com/YanHairulFirdan/nestjs-micro-service-crash-course',
             },
           ],
         },
       ],
-      copyright: `Copyright © ${new Date().getFullYear()} Panduan Microservice NestJS.`,
+      copyright: `Copyright © ${new Date().getFullYear()} Panduan Microservice NestJS. Dibangun dengan Docusaurus.`,
     },
     prism: {
       theme: prismThemes.github,

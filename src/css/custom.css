@@ -1,30 +1,76 @@
-/**
- * Any CSS included here will be global. The classic template
- * bundles Infima by default. Infima is a CSS framework designed to
- * work well for content-centric websites.
- */
-
-/* You can override the default Infima variables here. */
 :root {
-  --ifm-color-primary: #2e8555;
-  --ifm-color-primary-dark: #29784c;
-  --ifm-color-primary-darker: #277148;
-  --ifm-color-primary-darkest: #205d3b;
-  --ifm-color-primary-light: #33925d;
-  --ifm-color-primary-lighter: #359962;
-  --ifm-color-primary-lightest: #3cad6e;
+  --ifm-color-primary: #c46616;
+  --ifm-color-primary-dark: #af5b14;
+  --ifm-color-primary-darker: #a65513;
+  --ifm-color-primary-darkest: #894610;
+  --ifm-color-primary-light: #d06f18;
+  --ifm-color-primary-lighter: #d97523;
+  --ifm-color-primary-lightest: #e18b44;
+  --ifm-background-color: #fffdf8;
+  --ifm-background-surface-color: #ffffff;
+  --ifm-navbar-background-color: rgba(255, 250, 242, 0.88);
+  --ifm-footer-background-color: #201812;
+  --ifm-font-family-base: "Space Grotesk", "Segoe UI", sans-serif;
+  --ifm-heading-font-family: "Space Grotesk", "Segoe UI", sans-serif;
+  --ifm-font-color-base: #221a14;
+  --ifm-heading-color: #17120d;
+  --ifm-link-color: #9a4d0f;
   --ifm-code-font-size: 95%;
-  --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.1);
+  --ifm-button-border-radius: 999px;
+  --ifm-global-radius: 18px;
+  --ifm-spacing-horizontal: 1.25rem;
+  --docusaurus-highlighted-code-line-bg: rgba(196, 102, 22, 0.08);
 }
 
-/* For readability concerns, you should choose a lighter palette in dark mode. */
-[data-theme='dark'] {
-  --ifm-color-primary: #25c2a0;
-  --ifm-color-primary-dark: #21af90;
-  --ifm-color-primary-darker: #1fa588;
-  --ifm-color-primary-darkest: #1a8870;
-  --ifm-color-primary-light: #29d5b0;
-  --ifm-color-primary-lighter: #32d8b4;
-  --ifm-color-primary-lightest: #4fddbf;
-  --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.3);
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: #fffdf8;
+}
+
+.navbar {
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid rgba(61, 42, 20, 0.08);
+}
+
+.navbar__title,
+.footer,
+h1,
+h2,
+h3,
+h4 {
+  letter-spacing: -0.03em;
+}
+
+.button.button--primary {
+  color: #fff7ee;
+  box-shadow: 0 14px 30px rgba(196, 102, 22, 0.24);
+}
+
+.button.button--primary:hover {
+  color: #fff7ee;
+}
+
+.theme-doc-markdown header h1 {
+  font-size: clamp(2.4rem, 5vw, 4rem);
+  line-height: 0.98;
+}
+
+.theme-doc-sidebar-container {
+  border-right: 1px solid rgba(61, 42, 20, 0.08);
+}
+
+.markdown > p,
+.markdown li {
+  line-height: 1.8;
+}
+
+.table-of-contents__link:hover,
+.table-of-contents__link--active,
+.menu__link:hover,
+.menu__link--active,
+a:hover {
+  text-decoration: none;
 }

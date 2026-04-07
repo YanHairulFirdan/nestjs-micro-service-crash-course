@@ -1,41 +1,60 @@
-# Website
+# Panduan Microservice NestJS
 
-This website is built using [Docusaurus](https://docusaurus.io/), a modern static website generator.
+Situs dokumentasi publik berbasis Docusaurus untuk materi belajar microservice NestJS selama 7 hari.
 
-## Installation
+## Stack
 
-```bash
-yarn
-```
+- Docusaurus 3
+- React 19
+- TypeScript
+- GitHub Pages untuk hosting statis
 
-## Local Development
+## Menjalankan Lokal
 
-```bash
-yarn start
-```
-
-This command starts a local development server and opens up a browser window. Most changes are reflected live without having to restart the server.
-
-## Build
+Pastikan Node.js 20+ tersedia, lalu install dependency:
 
 ```bash
-yarn build
+npm install
 ```
 
-This command generates static content into the `build` directory and can be served using any static contents hosting service.
-
-## Deployment
-
-Using SSH:
+Jalankan mode development:
 
 ```bash
-USE_SSH=true yarn deploy
+npm run start
 ```
 
-Not using SSH:
+## Build Production
 
 ```bash
-GIT_USER=<Your GitHub username> yarn deploy
+npm run build
 ```
 
-If you are using GitHub pages for hosting, this command is a convenient way to build the website and push to the `gh-pages` branch.
+Hasil build akan dibuat di folder `build/`.
+
+Untuk menguji hasil production build secara lokal:
+
+```bash
+npm run serve
+```
+
+## Struktur Konten
+
+- `docs/intro.md` untuk pintu masuk kursus
+- `docs/getting-started/` untuk orientasi awal
+- `docs/learning-path/` untuk materi Hari 1 sampai Hari 7
+- `docs/reference/` untuk glosarium
+
+## Deploy Ke GitHub Pages
+
+Project ini dikonfigurasi untuk GitHub Pages repository:
+
+- organisasi: `YanHairulFirdan`
+- repository: `nestjs-micro-service-crash-course`
+- site URL: `https://yanhairulfirdan.github.io/nestjs-micro-service-crash-course/`
+
+Deploy otomatis dilakukan lewat workflow GitHub Actions di `.github/workflows/deploy.yml`.
+
+## Catatan
+
+- Folder `build/`, `node_modules/`, `.docusaurus/`, dan artefak workspace lokal diabaikan lewat `.gitignore`.
+- Baseline repo ini memakai branch `master`.
