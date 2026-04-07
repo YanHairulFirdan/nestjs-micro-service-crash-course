@@ -22,16 +22,45 @@ const sidebars: SidebarsConfig = {
       link: {
         type: 'generated-index',
         title: 'Learning Path',
-        description: 'Perjalanan belajar 7 hari untuk menyusun fondasi microservice NestJS.',
+        description:
+          'Perjalanan belajar 7 hari yang dibangun bertahap dari service pertama sampai integrasi akhir.',
       },
       items: [
-        'learning-path/hari-1-setup',
-        'learning-path/hari-2-product-service',
-        'learning-path/hari-3-order-service',
-        'learning-path/hari-4-grpc-kafka',
-        'learning-path/hari-5-api-gateway',
-        'learning-path/hari-6-docker',
-        'learning-path/hari-7-integrasi',
+        {
+          type: 'doc',
+          id: 'learning-path/hari-1-setup',
+          label: 'Hari 1 — Product Service HTTP',
+        },
+        {
+          type: 'doc',
+          id: 'learning-path/hari-2-product-service',
+          label: 'Hari 2 — Order Service dan Proto',
+        },
+        {
+          type: 'doc',
+          id: 'learning-path/hari-3-order-service',
+          label: 'Hari 3 — Komunikasi gRPC',
+        },
+        {
+          type: 'doc',
+          id: 'learning-path/hari-4-grpc-kafka',
+          label: 'Hari 4 — Event dengan Kafka',
+        },
+        {
+          type: 'doc',
+          id: 'learning-path/hari-5-api-gateway',
+          label: 'Hari 5 — API Gateway',
+        },
+        {
+          type: 'doc',
+          id: 'learning-path/hari-6-docker',
+          label: 'Hari 6 — Docker dan Orkestrasi',
+        },
+        {
+          type: 'doc',
+          id: 'learning-path/hari-7-integrasi',
+          label: 'Hari 7 — Integrasi dan Testing',
+        },
       ],
     },
     {
