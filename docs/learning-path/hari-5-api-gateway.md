@@ -99,7 +99,7 @@ Snippet ini cukup untuk menunjukkan pola dasarnya: baca base URL dari env, lalu 
 **File: `src/modules/product/product.controller.ts`**
 
 ```typescript
-import { Body, Controller, Get, Inject, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
 import { firstValueFrom } from 'rxjs';

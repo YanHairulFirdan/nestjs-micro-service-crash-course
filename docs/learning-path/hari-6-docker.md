@@ -53,7 +53,7 @@ Jika `api-gateway` tidak memiliki folder `proto`, baris `COPY proto ./proto` cuk
 
 `docker-compose.yml` bukan sekadar daftar container. File ini mendokumentasikan bagaimana seluruh komponen saling terhubung.
 
-Contoh ringkas:
+Contoh minimal yang masih masuk akal untuk course ini:
 
 ```yaml
 services:
@@ -63,6 +63,8 @@ services:
       POSTGRES_DB: product_db
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: secret
+    ports:
+      - "5433:5432"
 
   postgres-order:
     image: postgres:15-alpine
@@ -70,28 +72,69 @@ services:
       POSTGRES_DB: order_db
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: secret
+    ports:
+      - "5434:5432"
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
 
   kafka:
     image: confluentinc/cp-kafka:7.5.0
+    depends_on:
+      - zookeeper
+    ports:
+      - "29092:29092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
 
   product-service:
     build: ./product-service
+    depends_on:
+      - postgres-product
+      - kafka
     environment:
       PORT: 3001
       GRPC_URL: 0.0.0.0:50051
       KAFKA_BROKERS: kafka:9092
       DB_HOST: postgres-product
+      DB_PORT: 5432
+      DB_NAME: product_db
+      DB_USER: postgres
+      DB_PASSWORD: secret
+    ports:
+      - "3001:3001"
+      - "50051:50051"
 
   order-service:
     build: ./order-service
+    depends_on:
+      - postgres-order
+      - product-service
+      - kafka
     environment:
       PORT: 3002
       PRODUCT_GRPC_URL: product-service:50051
       KAFKA_BROKERS: kafka:9092
       DB_HOST: postgres-order
+      DB_PORT: 5432
+      DB_NAME: order_db
+      DB_USER: postgres
+      DB_PASSWORD: secret
+    ports:
+      - "3002:3002"
 
   api-gateway:
     build: ./api-gateway
+    depends_on:
+      - product-service
+      - order-service
     environment:
       PORT: 8080
       PRODUCT_SERVICE_URL: http://product-service:3001
@@ -105,6 +148,8 @@ Intinya bukan menghafal semua opsi Compose, tetapi memahami perubahan konteks in
 - `localhost` di env lokal berubah menjadi hostname service di network Compose
 - dependency infrastruktur dipindahkan dari mesin lokal ke container
 - seluruh stack sekarang bisa dibawa dan dijalankan dengan bentuk yang sama
+
+Susunan di atas memang belum membahas healthcheck, volume, atau hardening. Namun untuk alur belajar ini, contoh tersebut sudah cukup self-consistent untuk menjelaskan kenapa `docker compose up --build` di Hari 7 bisa menjalankan seluruh stack dengan bentuk yang masuk akal.
 
 ## 6.4 Urutan kerja yang praktis
 

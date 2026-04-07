@@ -121,6 +121,19 @@ docker compose exec product-service sh
 docker compose exec order-service sh
 ```
 
+Beberapa perintah kecil ini biasanya cukup membantu:
+
+```bash
+# cek apakah file proto benar-benar ada di container
+docker compose exec product-service ls /app/proto/product
+
+# restart satu service tanpa rebuild seluruh stack
+docker compose restart product-service
+
+# rebuild dan nyalakan ulang satu service
+docker compose up --build product-service
+```
+
 ## 7.7 Penutup alur belajar
 
 Dalam tujuh hari ini, urutannya sengaja dibangun bertahap:
