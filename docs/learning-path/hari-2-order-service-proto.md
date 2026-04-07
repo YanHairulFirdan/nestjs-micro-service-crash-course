@@ -385,4 +385,4 @@ Sampai di sini, Anda punya dua service yang sama-sama bisa dijalankan. Besok kit
 - Data order sudah bisa disimpan tanpa komunikasi lintas service
 - Repository `proto-definitions` sudah siap sebagai contract bersama
 
-➡️ Lanjut ke **[Hari 3 — Komunikasi gRPC](./hari-3-order-service.md)**
+➡️ Lanjut ke **[Hari 3 — Komunikasi gRPC](./hari-3-komunikasi-grpc.md)**

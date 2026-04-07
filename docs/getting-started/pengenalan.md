@@ -111,9 +111,9 @@ microservices-nest/
 | `docs/getting-started/pengenalan.md` | Dokumen ini — gambaran umum & arsitektur |
 | `docs/getting-started/instalasi.md` | Instalasi semua software yang dibutuhkan |
 | `docs/learning-path/hari-1-setup.md` | Hari 1: Product Service HTTP |
-| `docs/learning-path/hari-2-product-service.md` | Hari 2: Order Service dan Proto |
-| `docs/learning-path/hari-3-order-service.md` | Hari 3: Komunikasi gRPC |
-| `docs/learning-path/hari-4-grpc-kafka.md` | Hari 4: Event dengan Kafka |
+| `docs/learning-path/hari-2-order-service-proto.md` | Hari 2: Order Service dan Proto |
+| `docs/learning-path/hari-3-komunikasi-grpc.md` | Hari 3: Komunikasi gRPC |
+| `docs/learning-path/hari-4-event-kafka.md` | Hari 4: Event dengan Kafka |
 | `docs/learning-path/hari-5-api-gateway.md` | Hari 5: API Gateway (NestJS + Fastify) |
 | `docs/learning-path/hari-6-docker.md` | Hari 6: Docker dan orkestrasi stack |
 | `docs/learning-path/hari-7-integrasi.md` | Hari 7: Integrasi, testing & troubleshooting |

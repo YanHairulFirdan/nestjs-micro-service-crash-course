@@ -339,4 +339,4 @@ Kalau pengurangan stok dilakukan langsung di tengah request sync yang sama, kita
 - Order Service memakai gRPC untuk validasi stok dan ambil data produk
 - Alur create order sudah lebih realistis tanpa menambah event lebih awal
 
-➡️ Lanjut ke **[Hari 4 — Event dengan Kafka](./hari-4-grpc-kafka.md)**
+➡️ Lanjut ke **[Hari 4 — Event dengan Kafka](./hari-4-event-kafka.md)**

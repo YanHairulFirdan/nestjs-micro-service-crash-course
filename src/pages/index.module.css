@@ -17,8 +17,9 @@
 }
 
 .title {
-  max-width: 12ch;
+  max-width: 19ch;
   margin-bottom: 1rem;
+  line-height: 1.1;
 }
 
 .lead {

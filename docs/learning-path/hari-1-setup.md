@@ -314,4 +314,4 @@ Jika dua request ini berhasil, berarti pondasi service pertama sudah benar.
 - Produk bisa dibuat dan dibaca lewat HTTP
 - Alur controller → service → database sudah terlihat jelas
 
-➡️ Lanjut ke **[Hari 2 — Order Service dan Proto](./hari-2-product-service.md)**
+➡️ Lanjut ke **[Hari 2 — Order Service dan Proto](./hari-2-order-service-proto.md)**

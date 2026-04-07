@@ -33,17 +33,17 @@ const sidebars: SidebarsConfig = {
         },
         {
           type: 'doc',
-          id: 'learning-path/hari-2-product-service',
+          id: 'learning-path/hari-2-order-service-proto',
           label: 'Hari 2 — Order Service dan Proto',
         },
         {
           type: 'doc',
-          id: 'learning-path/hari-3-order-service',
+          id: 'learning-path/hari-3-komunikasi-grpc',
           label: 'Hari 3 — Komunikasi gRPC',
         },
         {
           type: 'doc',
-          id: 'learning-path/hari-4-grpc-kafka',
+          id: 'learning-path/hari-4-event-kafka',
           label: 'Hari 4 — Event dengan Kafka',
         },
         {
