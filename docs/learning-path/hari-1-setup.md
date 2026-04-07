@@ -97,18 +97,23 @@ Model ini cukup menyimpan data yang dibutuhkan untuk latihan awal: nama, deskrip
 **File: `src/modules/product/product.model.ts`**
 
 ```typescript
-import { Table, Column, Model, DataType } from 'sequelize-typescript';
+import { InferAttributes, InferCreationAttributes } from "sequelize";
+import type { CreationOptional } from "sequelize";
+import { Column, DataType, Model, Table } from "sequelize-typescript";
 
-@Table({ tableName: 'products' })
-export class Product extends Model<Product> {
+@Table({ tableName: "products" })
+export class Product extends Model<
+  InferAttributes<Product>,
+  InferCreationAttributes<Product>
+> {
   @Column({ primaryKey: true, autoIncrement: true, type: DataType.INTEGER })
-  declare id: number;
+  declare id: CreationOptional<number>;
 
-  @Column({ allowNull: false, type: DataType.STRING(150) })
+  @Column({ allowNull: false, type: DataType.STRING })
   declare name: string;
 
-  @Column({ allowNull: true, type: DataType.TEXT })
-  declare description: string;
+  @Column({ allowNull: true, type: DataType.STRING })
+  declare description: CreationOptional<string | null>;
 
   @Column({ allowNull: false, type: DataType.DECIMAL(14, 2) })
   declare price: number;
@@ -125,7 +130,14 @@ Mulailah dari operasi yang paling mudah diverifikasi: membuat produk dan melihat
 **File: `src/modules/product/dto/create-product.dto.ts`**
 
 ```typescript
-import { IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Min } from 'class-validator';
+import {
+  IsInt,
+  IsNotEmpty,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Min,
+} from "class-validator";
 
 export class CreateProductDto {
   @IsString()
@@ -149,26 +161,28 @@ export class CreateProductDto {
 **File: `src/modules/product/product.service.ts`**
 
 ```typescript
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { InjectModel } from '@nestjs/sequelize';
-import { Product } from './product.model';
-import { CreateProductDto } from './dto/create-product.dto';
+import { Injectable, NotFoundException } from "@nestjs/common";
+import { InjectModel } from "@nestjs/sequelize";
+import { Product } from "./product.model";
+import { CreateProductDto } from "./dto/create-product.dto";
 
 @Injectable()
 export class ProductService {
-  constructor(@InjectModel(Product) private readonly productModel: typeof Product) {}
+  constructor(
+    @InjectModel(Product) private readonly productModel: typeof Product,
+  ) {}
 
   create(dto: CreateProductDto) {
     return this.productModel.create({ ...dto });
   }
 
   findAll() {
-    return this.productModel.findAll({ order: [['id', 'ASC']] });
+    return this.productModel.findAll({ order: [["id", "ASC"]] });
   }
 
   async findOne(id: number) {
     const product = await this.productModel.findByPk(id);
-    if (!product) throw new NotFoundException('Produk tidak ditemukan');
+    if (!product) throw new NotFoundException("Produk tidak ditemukan");
     return product;
   }
 }
@@ -183,11 +197,18 @@ Sekarang kita expose logika tadi lewat controller biasa.
 **File: `src/modules/product/product.controller.ts`**
 
 ```typescript
-import { Body, Controller, Get, Param, ParseIntPipe, Post } from '@nestjs/common';
-import { ProductService } from './product.service';
-import { CreateProductDto } from './dto/create-product.dto';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseIntPipe,
+  Post,
+} from "@nestjs/common";
+import { ProductService } from "./product.service";
+import { CreateProductDto } from "./dto/create-product.dto";
 
-@Controller('products')
+@Controller("products")
 export class ProductController {
   constructor(private readonly productService: ProductService) {}
 
@@ -196,8 +217,8 @@ export class ProductController {
     return this.productService.findAll();
   }
 
-  @Get(':id')
-  findOne(@Param('id', ParseIntPipe) id: number) {
+  @Get(":id")
+  findOne(@Param("id", ParseIntPipe) id: number) {
     return this.productService.findOne(id);
   }
 
@@ -215,11 +236,11 @@ HTTP endpoint ini cukup untuk membuktikan bahwa satu service sudah hidup dan bis
 **File: `src/modules/product/product.module.ts`**
 
 ```typescript
-import { Module } from '@nestjs/common';
-import { SequelizeModule } from '@nestjs/sequelize';
-import { Product } from './product.model';
-import { ProductController } from './product.controller';
-import { ProductService } from './product.service';
+import { Module } from "@nestjs/common";
+import { ProductController } from "./product.controller";
+import { ProductService } from "./product.service";
+import { SequelizeModule } from "@nestjs/sequelize";
+import { Product } from "./product.model";
 
 @Module({
   imports: [SequelizeModule.forFeature([Product])],
@@ -233,31 +254,38 @@ export class ProductModule {}
 **File: `src/app.module.ts`**
 
 ```typescript
-import { Module } from '@nestjs/common';
-import { ConfigModule, ConfigService } from '@nestjs/config';
-import { SequelizeModule } from '@nestjs/sequelize';
-import { ProductModule } from './modules/product/product.module';
-import { Product } from './modules/product/product.model';
+import { Module } from "@nestjs/common";
+import { AppController } from "./app.controller";
+import { AppService } from "./app.service";
+import { ProductModule } from "./modules/product/product.module";
+import { ConfigModule, ConfigService } from "@nestjs/config";
+import { SequelizeModule } from "@nestjs/sequelize";
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     SequelizeModule.forRootAsync({
+      imports: [ConfigModule],
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
-        dialect: 'postgres',
-        host: config.get('DB_HOST'),
-        port: Number(config.get('DB_PORT')),
-        database: config.get('DB_NAME'),
-        username: config.get('DB_USER'),
-        password: config.get('DB_PASSWORD'),
-        autoLoadModels: true,
-        synchronize: true,
-        models: [Product],
-      }),
+      useFactory: (config: ConfigService) => {
+        console.log("DB HOST:  " + config.get("DB_HOST"));
+        console.log("DB HOST process:  " + process.env.DB_HOST);
+        return {
+          dialect: "postgres",
+          host: String(config.get("DB_HOST")),
+          port: Number(config.get("DB_PORT")),
+          database: String(config.get("DB_NAME")),
+          username: String(config.get("DB_USER")),
+          password: String(config.get("DB_PASSWORD")),
+          autoLoadModels: true,
+          synchronize: true,
+        };
+      },
     }),
     ProductModule,
   ],
+  controllers: [AppController],
+  providers: [AppService],
 })
 export class AppModule {}
 ```
@@ -265,10 +293,13 @@ export class AppModule {}
 **File: `src/main.ts`**
 
 ```typescript
-import { ValidationPipe } from '@nestjs/common';
-import { NestFactory } from '@nestjs/core';
-import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
-import { AppModule } from './app.module';
+import { ValidationPipe } from "@nestjs/common";
+import { NestFactory } from "@nestjs/core";
+import {
+  FastifyAdapter,
+  NestFastifyApplication,
+} from "@nestjs/platform-fastify";
+import { AppModule } from "./app.module";
 
 async function bootstrap() {
   const app = await NestFactory.create<NestFastifyApplication>(
@@ -276,10 +307,10 @@ async function bootstrap() {
     new FastifyAdapter(),
   );
 
-  app.setGlobalPrefix('api');
+  app.setGlobalPrefix("api");
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
 
-  await app.listen(Number(process.env.PORT || 3001), '0.0.0.0');
+  await app.listen(Number(process.env.PORT || 3001), "0.0.0.0");
 }
 
 bootstrap();
