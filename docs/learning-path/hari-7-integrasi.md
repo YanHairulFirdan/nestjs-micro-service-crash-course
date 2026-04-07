@@ -1,61 +1,61 @@
 ---
-title: "Hari 7 — Integrasi, Pengujian End-to-End, dan Troubleshooting"
+title: "Hari 7 — Integrasi dan Testing"
 sidebar_position: 7
 ---
 
-# Hari 7 — Integrasi, Pengujian End-to-End, dan Troubleshooting
+# Hari 7 — Integrasi dan Testing
 
----
+Hari terakhir dipakai untuk memastikan semua komponen benar-benar bekerja bersama. Fokusnya adalah urutan pengujian, apa yang harus dicek, dan masalah apa yang paling sering muncul.
 
-## 7.1 Menjalankan seluruh stack
+## 7.1 Prinsip pengujian hari terakhir
 
-Dari folder root `microservices-nest/`, jalankan:
+Jangan mengetes semuanya sekaligus tanpa urutan. Lebih aman kalau kita memeriksa sistem dari lapisan terluar ke konsekuensi terdalam:
+
+1. gateway menerima request
+2. HTTP di service tujuan merespons
+3. gRPC dipakai saat order dibuat
+4. event Kafka terkirim
+5. stok benar-benar berubah setelah consumer berjalan
+
+Urutan ini membantu Anda cepat tahu letak masalah. Kalau langkah kedua sudah gagal, Anda tidak perlu buru-buru memeriksa Kafka.
+
+## 7.2 Menjalankan stack
+
+Dari root project:
 
 ```bash
 docker compose up --build
 ```
 
-Perintah ini akan:
-1. Build image untuk `product-service`, `order-service`, dan `api-gateway`
-2. Menjalankan PostgreSQL (x2), Zookeeper, Kafka, dan ketiga service sesuai urutan `depends_on`
-
-Untuk menjalankan di background:
+Kalau ingin mode background:
 
 ```bash
 docker compose up --build -d
 ```
 
-Untuk melihat log semua service:
+Untuk investigasi, tiga log yang paling sering dipakai:
 
 ```bash
-docker compose logs -f
-```
-
-Untuk log service tertentu saja:
-
-```bash
-docker compose logs -f product-service
-docker compose logs -f order-service
 docker compose logs -f api-gateway
+docker compose logs -f order-service
+docker compose logs -f product-service
 ```
 
----
+## 7.3 Skenario verifikasi end-to-end
 
-## 7.2 Skenario pengujian
+Pakai urutan berikut agar alurnya mudah dibaca:
 
-Lakukan pengujian berurutan agar Anda bisa melihat setiap lapisan bekerja.
+1. buat produk lewat gateway
+2. ambil ulang daftar produk
+3. buat order dengan quantity valid
+4. cek ulang detail produk untuk memastikan stok berkurang
+5. coba order dengan quantity berlebih untuk memastikan validasi gagal di tempat yang benar
 
-1. **Buat product** lewat gateway.
-2. **Ambil daftar product** lewat gateway.
-3. **Buat order** lewat gateway dengan quantity yang masih tersedia.
-4. **Lihat stok product lagi** — stok seharusnya berkurang setelah event Kafka dikonsumsi.
-5. **Coba buat order** dengan quantity melebihi stok untuk memastikan validasi gRPC berjalan.
+Kalau urutan ini berhasil, berarti jalur HTTP, gRPC, dan Kafka sudah tersambung.
 
----
+## 7.4 Contoh request minimum
 
-## 7.3 Contoh curl
-
-### Buat product baru
+### Membuat product
 
 ```bash
 curl -X POST http://localhost:8080/api/products \
@@ -63,13 +63,13 @@ curl -X POST http://localhost:8080/api/products \
   -d '{"name":"Laptop","description":"Belajar Nest microservices","price":15000000,"stock":10}'
 ```
 
-### Ambil semua product
+### Melihat daftar product
 
 ```bash
 curl http://localhost:8080/api/products
 ```
 
-### Buat order (akan memicu validasi gRPC + Kafka event)
+### Membuat order
 
 ```bash
 curl -X POST http://localhost:8080/api/orders \
@@ -77,13 +77,13 @@ curl -X POST http://localhost:8080/api/orders \
   -d '{"productId":1,"quantity":2}'
 ```
 
-### Cek stok product setelah order dibuat
+### Mengecek stok setelah order
 
 ```bash
 curl http://localhost:8080/api/products/1
 ```
 
-### Simulasi order gagal (quantity melebihi stok)
+### Menguji order yang seharusnya gagal
 
 ```bash
 curl -X POST http://localhost:8080/api/orders \
@@ -91,75 +91,54 @@ curl -X POST http://localhost:8080/api/orders \
   -d '{"productId":1,"quantity":999}'
 ```
 
----
+Request terakhir penting karena menunjukkan bahwa `order-service` masih menghormati data stok dari `product-service`, bukan menebak sendiri.
 
-## 7.4 Checklist verifikasi
+## 7.5 Checklist cepat hasil yang diharapkan
 
-| Pemeriksaan | Hasil yang diharapkan |
-|---|---|
-| Gateway hidup | Port 8080 merespons |
-| Product HTTP hidup | Port 3001 merespons `/api/products` |
-| Product gRPC hidup | Order service bisa `CheckStock` |
-| Order HTTP hidup | Order berhasil dibuat |
-| Kafka aktif | Event `order.created` terkirim |
-| Consumer aktif | Stok produk berkurang |
-| Database terpisah | Product dan order punya schema sendiri |
+| Yang dicek | Hasil yang diharapkan |
+| --- | --- |
+| `GET /api/products` via gateway | gateway dan Product HTTP sama-sama hidup |
+| `POST /api/orders` dengan stok cukup | order tersimpan dan respons berhasil |
+| log `order-service` | terlihat panggilan gRPC dan publish event |
+| log `product-service` | consumer menerima event `order.created` |
+| `GET /api/products/:id` setelah order | stok produk berkurang |
+| `POST /api/orders` dengan stok berlebih | request gagal dengan pesan validasi stok |
 
----
+## 7.6 Masalah yang paling sering muncul
 
-## 7.5 Troubleshooting yang paling sering muncul
+| Masalah | Kemungkinan penyebab | Cek cepat |
+| --- | --- | --- |
+| Gateway gagal meneruskan request | URL downstream salah | periksa `PRODUCT_SERVICE_URL` dan `ORDER_SERVICE_URL` |
+| Order gagal validasi stok | `PRODUCT_GRPC_URL` salah atau Product gRPC belum listen | pastikan formatnya `host:port` |
+| Stok tidak berubah setelah order | Kafka broker atau consumer belum siap | lihat log `order-service`, `product-service`, dan `kafka` |
+| Proto tidak ditemukan di container | folder `proto` tidak ikut di-copy | cek isi image/container runtime |
+| Service hidup tapi DB error | host DB atau kredensial salah | cocokkan env Compose dengan config Nest |
 
-| Masalah | Kemungkinan penyebab | Solusi singkat |
-|---|---|---|
-| Order gagal cek stok | `PRODUCT_GRPC_URL` salah | Pastikan pakai `host:port` tanpa `http://` |
-| Gateway 500/502 | URL downstream salah | Periksa `PRODUCT_SERVICE_URL` dan `ORDER_SERVICE_URL` |
-| Stok tidak berkurang | Kafka broker/consumer belum siap | Cek log `product-service` dan `kafka` |
-| Nest tidak menemukan proto | Path proto salah di container | Pastikan folder `proto` ikut di-copy di Dockerfile |
-| Model tidak terbentuk | Sequelize config salah | Periksa host, port, user, password, dan `synchronize` |
-
-### Tips debugging
+Kalau perlu masuk ke container untuk cek langsung:
 
 ```bash
-# Masuk ke shell container
 docker compose exec product-service sh
-
-# Cek apakah file proto ada
-ls /app/proto/product/
-
-# Restart service tertentu tanpa rebuild
-docker compose restart product-service
-
-# Rebuild satu service
-docker compose up --build product-service
+docker compose exec order-service sh
 ```
 
----
+## 7.7 Penutup alur belajar
 
-## 7.6 Pengembangan lanjutan setelah panduan ini selesai
+Dalam tujuh hari ini, urutannya sengaja dibangun bertahap:
 
-Setelah sistem end-to-end ini berjalan, beberapa langkah yang bisa dilanjutkan:
+- mulai dari satu Product Service sederhana
+- tambah Order Service dan contract proto
+- sambungkan sinkron lewat gRPC
+- tambahkan event async lewat Kafka
+- rapikan akses client lewat API Gateway
+- kemas semuanya dengan Docker Compose
+- tutup dengan verifikasi dan troubleshooting
 
-- **Authentication & Authorization** — Tambahkan JWT atau API Key di API Gateway agar tidak semua request bisa masuk.
-- **Idempotency pada Kafka consumer** — Agar aman terhadap duplicate event; stok tidak berkurang dua kali untuk event yang sama.
-- **Outbox pattern** — Untuk reliabilitas event lebih tinggi: pastikan event tersimpan ke database sebelum dikirim ke Kafka.
-- **Separation of concerns** — Pisahkan use case dan repository agar kode domain makin rapi (Clean Architecture / Hexagonal).
-- **Observability** — Tambahkan health checks (`/health`), structured logging (Pino/Winston), distributed tracing (OpenTelemetry), dan metrics (Prometheus).
-- **Deployment ke Kubernetes** — Setelah paham Docker Compose, migrasi ke Kubernetes adalah langkah natural berikutnya.
+Itu membuat setiap komponen muncul karena ada kebutuhan yang jelas, bukan sekadar karena arsitektur microservice biasanya punya komponen tersebut.
 
----
+## Hasil hari ini
 
-## Ringkasan akhir
+- Anda punya urutan verifikasi end-to-end yang jelas
+- Anda tahu gejala paling umum saat integrasi gagal
+- seluruh alur microservice kini sudah lengkap dari HTTP masuk sampai side effect async selesai
 
-Dengan menyelesaikan panduan ini, Anda sudah membangun sebuah sistem microservice NestJS sederhana namun lengkap:
-
-- Dua service bisnis (Product & Order)
-- Satu API Gateway
-- Satu shared proto repository
-- Komunikasi sinkron via **gRPC**
-- Komunikasi asinkron via **Kafka**
-- Akses data via **Sequelize**
-- Orkestrasi lokal via **Docker Compose**
-
-Susunannya sengaja dibuat tanpa monorepo agar Anda sekaligus belajar dependency antar repository dan pentingnya contract sharing yang disiplin.
-
-Untuk kebutuhan belajar satu minggu, desain ini cukup seimbang: tidak terlalu kecil sampai kehilangan konteks, dan tidak terlalu besar sampai sulit selesai.
+Ringkasnya, kursus ini selesai ketika sistem bisa dijalankan, diuji, dan dijelaskan dari ujung ke ujung dengan percaya diri.
