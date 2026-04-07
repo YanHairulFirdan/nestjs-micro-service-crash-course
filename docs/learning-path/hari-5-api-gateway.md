@@ -1,58 +1,131 @@
 ---
-title: "Hari 5: API Gateway"
+title: "Hari 5 — AppModule Lengkap, package.json, dan Script Build"
 sidebar_position: 5
 ---
 
-# Hari 5: API Gateway
+# Hari 5 — AppModule Lengkap, package.json, dan Script Build
 
-Hari kelima menyatukan akses publik lewat satu entry point agar client tidak perlu mengetahui detail setiap service downstream.
+Hari kelima dipakai untuk menyatukan semua file penting agar setiap service benar-benar terasa seperti aplikasi yang utuh, bukan sekadar snippet.
 
-## Tanggung Jawab Gateway
+---
 
-- Menerima request dari client
-- Meneruskan request ke Product Service atau Order Service
-- Menyederhanakan alamat akses publik
+## 5.1 package.json Product Service
 
-## Setup Dasar
+**File: `product-service/package.json`**
 
-```bash
-cd ../api-gateway
-npx @nestjs/cli new . --package-manager npm
-npm install @nestjs/config @nestjs/axios @nestjs/platform-fastify
-git init
+```json
+{
+  "name": "product-service",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start:dev": "nest start --watch",
+    "start": "node dist/main",
+    "build": "nest build"
+  },
+  "dependencies": {
+    "@nestjs/common": "^11.0.0",
+    "@nestjs/config": "^4.0.0",
+    "@nestjs/core": "^11.0.0",
+    "@nestjs/microservices": "^11.0.0",
+    "@nestjs/platform-fastify": "^11.0.0",
+    "@nestjs/sequelize": "^11.0.0",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.14.1",
+    "kafkajs": "^2.2.4",
+    "pg": "^8.13.1",
+    "pg-hstore": "^2.3.4",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.1",
+    "sequelize": "^6.37.5",
+    "sequelize-typescript": "^2.1.6"
+  }
+}
 ```
 
-## Environment Variables
+---
 
-```env
-PORT=8080
-PRODUCT_SERVICE_URL=http://product-service:3001
-ORDER_SERVICE_URL=http://order-service:3002
+## 5.2 package.json Order Service
+
+**File: `order-service/package.json`**
+
+```json
+{
+  "name": "order-service",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start:dev": "nest start --watch",
+    "start": "node dist/main",
+    "build": "nest build"
+  },
+  "dependencies": {
+    "@nestjs/common": "^11.0.0",
+    "@nestjs/config": "^4.0.0",
+    "@nestjs/core": "^11.0.0",
+    "@nestjs/microservices": "^11.0.0",
+    "@nestjs/platform-fastify": "^11.0.0",
+    "@nestjs/sequelize": "^11.0.0",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.14.1",
+    "kafkajs": "^2.2.4",
+    "pg": "^8.13.1",
+    "pg-hstore": "^2.3.4",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.1",
+    "sequelize": "^6.37.5",
+    "sequelize-typescript": "^2.1.6"
+  }
+}
 ```
 
-## Rute Yang Umum Disediakan
+---
 
-- `POST /api/products`
-- `GET /api/products`
-- `GET /api/products/:id`
-- `POST /api/orders`
-- `GET /api/orders`
-- `GET /api/orders/:id`
+## 5.3 package.json API Gateway
 
-## Prinsip Yang Dipakai
+**File: `api-gateway/package.json`**
 
-Gateway sengaja dibuat tipis. Ia tidak menyentuh database dan tidak memegang logika domain produk atau order. Fokusnya adalah routing dan proxy agar lapisan publik tetap sederhana.
+```json
+{
+  "name": "api-gateway",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start:dev": "nest start --watch",
+    "start": "node dist/main",
+    "build": "nest build"
+  },
+  "dependencies": {
+    "@nestjs/axios": "^4.0.0",
+    "@nestjs/common": "^11.0.0",
+    "@nestjs/config": "^4.0.0",
+    "@nestjs/core": "^11.0.0",
+    "@nestjs/platform-fastify": "^11.0.0",
+    "axios": "^1.7.8",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.1"
+  }
+}
+```
 
-## Manfaat Praktis
+---
 
-- client hanya tahu satu alamat akses
-- downstream service bisa tetap berkembang tanpa mengubah pola akses publik
-- auth, rate limiting, dan observability nanti bisa ditambahkan di satu titik yang jelas
+## 5.4 Alasan desain yang dipilih
 
-## Hasil Akhir Hari 5
+- **Gateway tidak mengakses database.** Tugasnya hanya menerima dan meneruskan request.
+- **Product Service memegang otoritas stok.** Order Service tidak boleh mengubah stok langsung ke database Product Service.
+- **gRPC dipakai hanya untuk kebutuhan sinkron** yang butuh jawaban segera, yaitu validasi stok dan baca harga.
+- **Kafka dipakai untuk side effect asynchronous**, yaitu pengurangan stok setelah order dibuat.
+- **Sequelize dipakai** karena requirement meminta ORM Sequelize. Pada project nyata, Anda tetap bisa memisahkan entity, repository, dan use case supaya kode tidak menumpuk di service.
 
-- Client cukup memanggil satu port publik
-- Akses ke endpoint produk dan order terasa konsisten
-- Sistem mulai tampak sebagai satu platform, bukan kumpulan service terpisah
+---
 
-Lanjut ke [Hari 6: Docker](./hari-6-docker.md).
+## Hasil hari ini
+
+- Semua `package.json` sudah lengkap dan siap untuk `npm install`
+- Alasan arsitektur sudah dipahami dan terdokumentasi
+- Setiap service bisa di-build secara mandiri dengan `npm run build`
+
+---
+
+➡️ Lanjut ke **[Hari 6 — Docker & Orkestrasi](./hari-6-docker.md)**

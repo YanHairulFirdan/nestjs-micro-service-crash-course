@@ -1,19 +1,15 @@
 ---
-title: "Hari 1: Setup"
+title: "Hari 1 — Setup Workspace, Shared Proto, dan Fondasi Project"
 sidebar_position: 1
 ---
 
-# Hari 1: Setup
+# Hari 1 — Setup Workspace, Shared Proto, dan Fondasi Project
 
-Hari pertama dipakai untuk menyiapkan fondasi yang benar. Di arsitektur microservice, susunan awal sangat menentukan apakah langkah berikutnya terasa konsisten atau justru berantakan.
+Hari pertama dipakai untuk menyiapkan kerangka yang benar. Di microservice, struktur awal sangat penting karena kesalahan di sini akan terasa di semua langkah berikutnya.
 
-## Fokus Hari Ini
+---
 
-- Membuat workspace lokal multi-repo
-- Menentukan shared contract dengan file `.proto`
-- Memahami kenapa submodule atau shared contract perlu dipikirkan sejak awal
-
-## Langkah Inti
+## 1.1 Membuat workspace lokal
 
 ```bash
 mkdir microservices-nest
@@ -25,7 +21,11 @@ mkdir order-service
 mkdir api-gateway
 ```
 
-Setelah workspace dibuat, inisialisasi repository khusus kontrak:
+---
+
+## 1.2 Inisialisasi repo proto-definitions
+
+Repository ini hanya menyimpan kontrak `.proto`. Pada contoh ini kita buat dua file: `product.proto` untuk RPC terkait produk, dan `order.proto` bila kelak order juga ingin expose gRPC.
 
 ```bash
 cd proto-definitions
@@ -33,36 +33,88 @@ git init
 mkdir -p product order
 ```
 
-## Shared Contract
+**File: `proto-definitions/product/product.proto`**
 
-Repository `proto-definitions` dipakai untuk menyimpan kontrak gRPC seperti `product.proto` dan `order.proto`. Dengan kontrak terpisah, perubahan interface antar service menjadi eksplisit dan bisa dilacak.
+```protobuf
+syntax = "proto3";
 
-Contoh susunan kontrak:
+package product;
 
-```text
-proto-definitions/
-├── product/
-│   └── product.proto
-└── order/
-    └── order.proto
+option go_package = "product";
+option java_multiple_files = true;
+
+service ProductService {
+  rpc CheckStock (CheckStockRequest) returns (CheckStockResponse);
+  rpc GetProduct (GetProductRequest) returns (GetProductResponse);
+}
+
+message CheckStockRequest {
+  int32 productId = 1;
+  int32 quantity = 2;
+}
+
+message CheckStockResponse {
+  bool available = 1;
+  string message = 2;
+  int32 currentStock = 3;
+}
+
+message GetProductRequest {
+  int32 productId = 1;
+}
+
+message GetProductResponse {
+  int32 id = 1;
+  string name = 2;
+  double price = 3;
+  int32 stock = 4;
+}
 ```
 
-Di tahap ini, `product.proto` biasanya memuat RPC seperti `CheckStock` dan `GetProduct`, sedangkan `order.proto` disiapkan bila nanti service order juga ingin mengekspos kontrak gRPC.
+**File: `proto-definitions/order/order.proto`**
 
-## Kenapa Memisahkan Repo Proto
+```protobuf
+syntax = "proto3";
 
-- kontrak lintas service tidak bercampur dengan implementasi salah satu service
-- perubahan interface bisa direview sebagai dependency yang nyata
-- setiap service dapat menarik versi kontrak yang sama tanpa copy-paste file
+package order;
 
-## Catatan Tentang Git Submodule
+option go_package = "order";
 
-Panduan ini sengaja memakai submodule agar Anda memahami bahwa shared contract adalah dependency yang harus dikelola secara sadar. Di project nyata, alternatifnya bisa berupa package registry internal atau pipeline code generation tersentralisasi.
+service OrderService {
+  rpc GetOrder (GetOrderRequest) returns (GetOrderResponse);
+}
 
-## Hasil Akhir Hari 1
+message GetOrderRequest {
+  int32 orderId = 1;
+}
 
-- Workspace `microservices-nest/` siap
-- Repository shared proto siap diisi
-- Batas tanggung jawab antar service mulai jelas
+message GetOrderResponse {
+  int32 id = 1;
+  int32 productId = 2;
+  int32 quantity = 3;
+  double totalPrice = 4;
+  string status = 5;
+}
+```
 
-Lanjut ke [Hari 2: Product Service](./hari-2-product-service.md).
+---
+
+## 1.3 Kenapa Git submodules dipakai di sini
+
+Git submodules bukan keharusan mutlak, tetapi untuk studi kasus ini submodule sangat masuk akal karena Anda memang ingin mempelajari project terpisah tanpa monorepo, sambil tetap berbagi contract proto yang sama.
+
+Jadi di panduan ini submodule dianggap penting, walaupun pada project nyata beberapa tim memilih package registry internal atau codegen pipeline terpusat.
+
+---
+
+## Hasil hari ini
+
+Di akhir Hari 1, Anda memiliki:
+
+- Struktur folder workspace `microservices-nest/`
+- Repository `proto-definitions` dengan file `.proto` untuk Product dan Order
+- Pemahaman mengapa shared contract penting dalam arsitektur microservice
+
+---
+
+➡️ Lanjut ke **[Hari 2 — Product Service](./hari-2-product-service.md)**

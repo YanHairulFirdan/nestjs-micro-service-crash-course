@@ -26,14 +26,14 @@ const learningDays = [
   },
   {
     day: 'Hari 4',
-    title: 'gRPC dan Kafka',
-    description: 'Menghubungkan komunikasi sinkron dan asinkron antar service dengan kontrak yang jelas.',
+    title: 'API Gateway',
+    description: 'Membangun single entry point berbasis NestJS + Fastify untuk meneruskan request ke service downstream.',
     href: '/docs/learning-path/hari-4-grpc-kafka',
   },
   {
     day: 'Hari 5',
-    title: 'API Gateway',
-    description: 'Menyatukan akses publik melalui satu entry point berbasis NestJS + Fastify.',
+    title: 'Package.json dan Build Scripts',
+    description: 'Merapikan file inti setiap service agar dependensi, script, dan keputusan arsitekturnya terdokumentasi.',
     href: '/docs/learning-path/hari-5-api-gateway',
   },
   {

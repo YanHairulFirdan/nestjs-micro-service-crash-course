@@ -1,48 +1,168 @@
 ---
-title: "Hari 4: gRPC dan Kafka"
+title: "Hari 4 — API Gateway NestJS + Fastify"
 sidebar_position: 4
 ---
 
-# Hari 4: gRPC dan Kafka
+# Hari 4 — API Gateway NestJS + Fastify
 
-Hari keempat menegaskan dua pola komunikasi utama dalam sistem: RPC untuk jawaban segera, dan event untuk side effect yang tidak perlu menahan request utama.
+Gateway di sini sengaja dibuat sederhana: fokus utamanya adalah routing dan proxy ke service downstream. Untuk project belajar satu minggu, ini jauh lebih mudah dipahami dibanding langsung menambah auth, rate limiting, dan observability yang kompleks.
 
-## Peran gRPC
+---
 
-gRPC dipakai saat Order Service perlu jawaban sinkron dari Product Service:
+## 4.1 Setup dependency
 
-- apakah stok cukup
-- berapa harga produk yang berlaku
+```bash
+cd ../api-gateway
 
-Kontraknya didefinisikan di file `.proto`, sehingga bentuk request dan response tidak dibiarkan samar.
+npx @nestjs/cli new . --package-manager npm
 
-## Peran Kafka
+npm install @nestjs/config @nestjs/axios @nestjs/platform-fastify
 
-Kafka dipakai setelah order berhasil dibuat. Event `order.created` memungkinkan Product Service mengurangi stok tanpa membuat Order Service menunggu proses tersebut selesai.
+git init
+```
 
-## Pembagian Tanggung Jawab
+---
 
-- `CheckStock` dan `GetProduct` menjawab kebutuhan sinkron yang harus langsung diketahui Order Service.
-- `order.created` membawa side effect yang boleh berjalan terpisah selama kontraknya konsisten.
-- Product Service bertindak sebagai consumer untuk menurunkan stok saat event order diterima.
+## 4.2 Environment variables
 
-## Kenapa Kombinasi Ini Masuk Akal
+File: `.env`
 
-- gRPC menjaga validasi bisnis tetap cepat dan ketat
-- Kafka menjaga side effect tetap terpisah dan lebih mudah diskalakan
-- Dua pola ini membuat sistem lebih realistis dibanding hanya HTTP antar service
+```env
+PORT=8080
+PRODUCT_SERVICE_URL=http://product-service:3001
+ORDER_SERVICE_URL=http://order-service:3002
+```
 
-## Hal Yang Perlu Diverifikasi
+---
 
-- file `.proto` dapat dibaca kedua service
-- Order Service berhasil memanggil RPC Product Service
-- event `order.created` benar-benar keluar dari Order Service
-- Product Service menerima event dan mengeksekusi pengurangan stok
+## 4.3 Service proxy generik
 
-## Hasil Akhir Hari 4
+**File: `src/proxy/proxy.service.ts`**
 
-- Kontrak sinkron dan asynchronous sudah jelas
-- Product Service tahu kapan harus menjawab RPC dan kapan harus memproses event
-- Alur order menjadi lebih mendekati sistem produksi sederhana
+```typescript
+import { Injectable } from '@nestjs/common';
+import { HttpService } from '@nestjs/axios';
+import { firstValueFrom } from 'rxjs';
 
-Lanjut ke [Hari 5: API Gateway](./hari-5-api-gateway.md).
+@Injectable()
+export class ProxyService {
+  constructor(private readonly httpService: HttpService) {}
+
+  async forward(
+    method: string,
+    url: string,
+    body?: unknown,
+    headers: Record<string, string> = {},
+    params?: Record<string, any>,
+  ) {
+    const response = await firstValueFrom(
+      this.httpService.request({
+        method: method as any,
+        url,
+        data: body,
+        params,
+        headers,
+      }),
+    );
+    return response.data;
+  }
+}
+```
+
+---
+
+## 4.4 Controller gateway untuk product dan order
+
+**File: `src/proxy/proxy.controller.ts`**
+
+```typescript
+import { All, Body, Controller, Headers, Param, Query, Req } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { ProxyService } from './proxy.service';
+
+@Controller('api')
+export class ProxyController {
+  constructor(
+    private readonly proxyService: ProxyService,
+    private readonly configService: ConfigService,
+  ) {}
+
+  @All('products')
+  handleProductsRoot(@Req() req: any, @Body() body: any, @Headers() headers: any, @Query() query: any) {
+    const base = this.configService.get('PRODUCT_SERVICE_URL');
+    return this.proxyService.forward(req.method, `${base}/api/products`, body, headers, query);
+  }
+
+  @All('products/:id')
+  handleProductsById(@Req() req: any, @Param('id') id: string, @Body() body: any, @Headers() headers: any, @Query() query: any) {
+    const base = this.configService.get('PRODUCT_SERVICE_URL');
+    return this.proxyService.forward(req.method, `${base}/api/products/${id}`, body, headers, query);
+  }
+
+  @All('orders')
+  handleOrdersRoot(@Req() req: any, @Body() body: any, @Headers() headers: any, @Query() query: any) {
+    const base = this.configService.get('ORDER_SERVICE_URL');
+    return this.proxyService.forward(req.method, `${base}/api/orders`, body, headers, query);
+  }
+
+  @All('orders/:id')
+  handleOrdersById(@Req() req: any, @Param('id') id: string, @Body() body: any, @Headers() headers: any, @Query() query: any) {
+    const base = this.configService.get('ORDER_SERVICE_URL');
+    return this.proxyService.forward(req.method, `${base}/api/orders/${id}`, body, headers, query);
+  }
+}
+```
+
+---
+
+## 4.5 Module dan bootstrap gateway
+
+**File: `src/app.module.ts`**
+
+```typescript
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { HttpModule } from '@nestjs/axios';
+import { ProxyController } from './proxy/proxy.controller';
+import { ProxyService } from './proxy/proxy.service';
+
+@Module({
+  imports: [ConfigModule.forRoot({ isGlobal: true }), HttpModule],
+  controllers: [ProxyController],
+  providers: [ProxyService],
+})
+export class AppModule {}
+```
+
+**File: `src/main.ts`**
+
+```typescript
+import { NestFactory } from '@nestjs/core';
+import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
+import { AppModule } from './app.module';
+
+async function bootstrap() {
+  const app = await NestFactory.create<NestFastifyApplication>(
+    AppModule,
+    new FastifyAdapter(),
+  );
+
+  await app.listen(Number(process.env.PORT || 8080), '0.0.0.0');
+}
+
+bootstrap();
+```
+
+Pada tahap ini, client cukup memanggil gateway. Misalnya `POST /api/products` atau `POST /api/orders` pada port **8080**.
+
+---
+
+## Hasil hari ini
+
+- API Gateway berjalan di port 8080 sebagai single entry point
+- Semua request diteruskan ke service yang sesuai
+- Gateway tidak menyentuh database — hanya routing
+
+---
+
+➡️ Lanjut ke **[Hari 5 — Package.json & Build Scripts](./hari-5-api-gateway.md)**
