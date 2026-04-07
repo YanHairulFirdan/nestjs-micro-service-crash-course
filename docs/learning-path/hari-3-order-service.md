@@ -33,6 +33,15 @@ cd ../product-service
 npm install @nestjs/microservices
 ```
 
+Hari sebelumnya kita sudah membuat `proto/` tersedia di dalam service. Pastikan file ini benar-benar ada:
+
+```text
+product-service/proto/product/product.proto
+order-service/proto/product/product.proto
+```
+
+Itulah alasan snippet hari ini bisa memakai `join(process.cwd(), 'proto/product/product.proto')`.
+
 Lalu gunakan file proto yang sudah disiapkan kemarin.
 
 **File: `src/modules/product/product.grpc.controller.ts`**
@@ -105,7 +114,60 @@ export class ProductService {
 
 Bedanya dengan Hari 1: HTTP endpoint tetap ada, tetapi sekarang Product Service juga membuka pintu kedua untuk konsumsi internal.
 
-## 3.4 Menghubungkan proto ke bootstrap Product Service
+## 3.4 Mendaftarkan gRPC controller ke module Product
+
+Controller gRPC tidak akan aktif kalau belum didaftarkan ke `ProductModule`.
+
+**File: `src/modules/product/product.module.ts`**
+
+```typescript
+import { Module } from '@nestjs/common';
+import { SequelizeModule } from '@nestjs/sequelize';
+import { Product } from './product.model';
+import { ProductController } from './product.controller';
+import { ProductGrpcController } from './product.grpc.controller';
+import { ProductService } from './product.service';
+
+@Module({
+  imports: [SequelizeModule.forFeature([Product])],
+  controllers: [ProductController, ProductGrpcController],
+  providers: [ProductService],
+  exports: [ProductService],
+})
+export class ProductModule {}
+```
+
+## 3.5 Menambahkan config minimum untuk gRPC
+
+Tambahkan env yang memang dipakai hari ini.
+
+**File: `product-service/.env`**
+
+```env
+PORT=3001
+GRPC_URL=0.0.0.0:50051
+DB_HOST=localhost
+DB_PORT=5432
+DB_NAME=product_db
+DB_USER=postgres
+DB_PASSWORD=secret
+```
+
+**File: `order-service/.env`**
+
+```env
+PORT=3002
+PRODUCT_GRPC_URL=localhost:50051
+DB_HOST=localhost
+DB_PORT=5432
+DB_NAME=order_db
+DB_USER=postgres
+DB_PASSWORD=secret
+```
+
+Untuk tahap belajar lokal, `localhost:50051` cukup jelas. Jika nanti dijalankan lewat Docker Compose, nilainya bisa diganti menjadi hostname service.
+
+## 3.6 Menghubungkan proto ke bootstrap Product Service
 
 Contoh bootstrap yang paling penting adalah menambahkan microservice gRPC tanpa menghilangkan HTTP server yang sudah ada.
 
@@ -130,7 +192,7 @@ async function bootstrap() {
     options: {
       package: 'product',
       protoPath: join(process.cwd(), 'proto/product/product.proto'),
-      url: '0.0.0.0:50051',
+      url: process.env.GRPC_URL || '0.0.0.0:50051',
     },
   });
 
@@ -146,7 +208,7 @@ bootstrap();
 
 Kalau Anda memakai submodule atau salinan lokal untuk proto, sesuaikan `protoPath` dengan struktur project Anda.
 
-## 3.5 Menyiapkan gRPC client di `order-service`
+## 3.7 Menyiapkan gRPC client di `order-service`
 
 Sekarang pindah ke consumer.
 
@@ -195,7 +257,7 @@ import { OrderService } from './order.service';
 export class OrderModule {}
 ```
 
-## 3.6 Memakai `CheckStock` dan `GetProduct`
+## 3.8 Memakai `CheckStock` dan `GetProduct`
 
 Sekarang alur order menjadi lebih realistis:
 
@@ -262,7 +324,7 @@ export class OrderService implements OnModuleInit {
 
 Perubahan pentingnya bukan pada banyaknya kode, tetapi pada alasan bisnisnya: order tidak lagi menyimpan data dummy.
 
-## 3.7 Apa yang belum kita lakukan
+## 3.9 Apa yang belum kita lakukan
 
 Pada titik ini, stok belum dikurangi. Itu sengaja.
 

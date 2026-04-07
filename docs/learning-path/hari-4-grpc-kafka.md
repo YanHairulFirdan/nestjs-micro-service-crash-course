@@ -49,6 +49,21 @@ cd ../order-service
 npm install kafkajs
 ```
 
+Tambahkan env minimum untuk Kafka agar snippet config berikut punya sumber nilai yang jelas.
+
+**File: `order-service/.env`**
+
+```env
+PORT=3002
+PRODUCT_GRPC_URL=localhost:50051
+KAFKA_BROKERS=localhost:9092
+DB_HOST=localhost
+DB_PORT=5432
+DB_NAME=order_db
+DB_USER=postgres
+DB_PASSWORD=secret
+```
+
 **File: `src/modules/order/order.module.ts`**
 
 ```typescript
@@ -180,6 +195,21 @@ cd ../product-service
 npm install kafkajs
 ```
 
+Tambahkan env yang sesuai di Product Service:
+
+**File: `product-service/.env`**
+
+```env
+PORT=3001
+GRPC_URL=0.0.0.0:50051
+KAFKA_BROKERS=localhost:9092
+DB_HOST=localhost
+DB_PORT=5432
+DB_NAME=product_db
+DB_USER=postgres
+DB_PASSWORD=secret
+```
+
 **File: `src/modules/product/product.kafka.controller.ts`**
 
 ```typescript
@@ -249,9 +279,81 @@ export class ProductService {
 }
 ```
 
-## 4.6 Menjalankan dua mode komunikasi di Product Service
+Controller Kafka juga harus didaftarkan ke module supaya Nest benar-benar memuat handler event-nya.
+
+**File: `src/modules/product/product.module.ts`**
+
+```typescript
+import { Module } from '@nestjs/common';
+import { SequelizeModule } from '@nestjs/sequelize';
+import { Product } from './product.model';
+import { ProductController } from './product.controller';
+import { ProductGrpcController } from './product.grpc.controller';
+import { ProductKafkaController } from './product.kafka.controller';
+import { ProductService } from './product.service';
+
+@Module({
+  imports: [SequelizeModule.forFeature([Product])],
+  controllers: [ProductController, ProductGrpcController, ProductKafkaController],
+  providers: [ProductService],
+  exports: [ProductService],
+})
+export class ProductModule {}
+```
+
+## 4.6 Menjalankan beberapa transport di Product Service
 
 Karena Product Service sekarang punya HTTP, gRPC, dan Kafka consumer, bootstrap-nya menampung lebih dari satu transport.
+
+Contoh ringkasnya seperti ini:
+
+**File: `src/main.ts`**
+
+```typescript
+import { ValidationPipe } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import { Transport } from '@nestjs/microservices';
+import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
+import { join } from 'path';
+import { AppModule } from './app.module';
+
+async function bootstrap() {
+  const app = await NestFactory.create<NestFastifyApplication>(
+    AppModule,
+    new FastifyAdapter(),
+  );
+
+  app.connectMicroservice({
+    transport: Transport.GRPC,
+    options: {
+      package: 'product',
+      protoPath: join(process.cwd(), 'proto/product/product.proto'),
+      url: process.env.GRPC_URL || '0.0.0.0:50051',
+    },
+  });
+
+  app.connectMicroservice({
+    transport: Transport.KAFKA,
+    options: {
+      client: {
+        clientId: 'product-service',
+        brokers: (process.env.KAFKA_BROKERS || 'localhost:9092').split(','),
+      },
+      consumer: {
+        groupId: 'product-service-consumer',
+      },
+    },
+  });
+
+  app.setGlobalPrefix('api');
+  app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+
+  await app.startAllMicroservices();
+  await app.listen(Number(process.env.PORT || 3001), '0.0.0.0');
+}
+
+bootstrap();
+```
 
 Yang penting untuk dipahami bukan detail syntax-nya, tetapi bahwa satu service bisa punya beberapa interface:
 
@@ -279,4 +381,4 @@ Ini lebih ringan dipelajari karena tiap lapisan muncul saat memang dibutuhkan.
 - `order-service` menerbitkan event `order.created`
 - `product-service` memproses event itu untuk mengurangi stok
 
-➡️ Lanjut ke **[Hari 5 — Package.json & Build Scripts](./hari-5-api-gateway.md)**
+➡️ Lanjut ke **[Hari 5 — AppModule Lengkap, package.json, dan Script Build](./hari-5-api-gateway.md)**

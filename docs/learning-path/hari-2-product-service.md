@@ -259,7 +259,37 @@ Repository terpisah membuat batasnya lebih jelas:
 
 Pemisahan ini mungkin terasa lebih formal, tetapi justru membantu saat jumlah service mulai bertambah.
 
-## 2.11 Menyiapkan bootstrap minimal Order Service
+## 2.11 Membuat folder `proto/` tersedia di tiap service
+
+Mulai Hari 3, snippet akan memakai path seperti `proto/product/product.proto` dari dalam masing-masing service. Jadi sebelum lanjut, buat folder itu tersedia dengan cara yang konsisten.
+
+Untuk panduan ini, pakai pendekatan ringan berikut:
+
+```bash
+cd ../product-service
+git submodule add ../proto-definitions proto
+
+cd ../order-service
+git submodule add ../proto-definitions proto
+```
+
+Kalau Anda belum ingin memakai submodule, alternatif paling sederhana adalah menyalin folder `proto-definitions` ke masing-masing service dengan nama `proto/`. Yang penting, struktur akhirnya cocok dengan snippet berikut:
+
+```text
+product-service/
+└── proto/
+    └── product/
+        └── product.proto
+
+order-service/
+└── proto/
+    └── product/
+        └── product.proto
+```
+
+Dengan begitu, pada Hari 3 kita bisa langsung memakai `join(process.cwd(), 'proto/product/product.proto')` tanpa lompatan konteks.
+
+## 2.12 Menyiapkan bootstrap minimal Order Service
 
 **File: `.env`**
 
