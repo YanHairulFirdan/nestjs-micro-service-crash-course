@@ -32,7 +32,7 @@ Dokumen ini disusun untuk membantu Anda mempelajari arsitektur microservice sede
 
 ## Target hasil akhir
 
-- **Product Service** menyediakan HTTP API untuk CRUD produk, gRPC server untuk validasi stok, dan Kafka consumer untuk mengurangi stok ketika order dikonfirmasi.
+- **Product Service** menyediakan HTTP API untuk membuat dan membaca data produk, gRPC server untuk validasi stok, dan Kafka consumer untuk mengurangi stok ketika order dikonfirmasi.
 - **Order Service** menyediakan HTTP API untuk membuat order, gRPC client ke Product Service, serta Kafka producer untuk menerbitkan event order.
 - **API Gateway** menjadi satu entry point publik dan meneruskan request ke service downstream.
 - Semua komponen berjalan lewat **Docker Compose**, dengan struktur multi-repository tanpa monorepo.
@@ -43,12 +43,12 @@ Dokumen ini disusun untuk membantu Anda mempelajari arsitektur microservice sede
 
 | Hari | Fokus | Output utama |
 |---|---|---|
-| Hari 1 | Product Service HTTP | CRUD produk + database |
+| Hari 1 | Product Service HTTP | Buat dan baca produk + database |
 | Hari 2 | Order Service dan Proto | Service order dasar + shared contract |
 | Hari 3 | Komunikasi gRPC | Order bisa validasi stok |
 | Hari 4 | Event dengan Kafka | Order event mengurangi stok |
 | Hari 5 | API Gateway NestJS + Fastify | Single entry point |
-| Hari 6 | Docker Compose + Git Submodules | Semua service jalan bersama |
+| Hari 6 | Docker dan Orkestrasi | Semua service jalan bersama |
 | Hari 7 | Integrasi, test, troubleshooting | Sistem end-to-end siap diuji |
 
 ---
@@ -115,6 +115,6 @@ microservices-nest/
 | `docs/learning-path/hari-3-order-service.md` | Hari 3: Komunikasi gRPC |
 | `docs/learning-path/hari-4-grpc-kafka.md` | Hari 4: Event dengan Kafka |
 | `docs/learning-path/hari-5-api-gateway.md` | Hari 5: API Gateway (NestJS + Fastify) |
-| `docs/learning-path/hari-6-docker.md` | Hari 6: Dockerfile, Docker Compose & Git Submodules |
+| `docs/learning-path/hari-6-docker.md` | Hari 6: Docker dan orkestrasi stack |
 | `docs/learning-path/hari-7-integrasi.md` | Hari 7: Integrasi, testing & troubleshooting |
 | `docs/reference/glosarium.md` | Glosarium istilah teknis |
