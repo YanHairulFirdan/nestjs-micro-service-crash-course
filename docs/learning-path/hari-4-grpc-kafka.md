@@ -1,168 +1,282 @@
 ---
-title: "Hari 4 — API Gateway NestJS + Fastify"
+title: "Hari 4 — Event dengan Kafka"
 sidebar_position: 4
 ---
 
-# Hari 4 — API Gateway NestJS + Fastify
+# Hari 4 — Event dengan Kafka
 
-Gateway di sini sengaja dibuat sederhana: fokus utamanya adalah routing dan proxy ke service downstream. Untuk project belajar satu minggu, ini jauh lebih mudah dipahami dibanding langsung menambah auth, rate limiting, dan observability yang kompleks.
+Setelah komunikasi sinkron via gRPC berjalan, kita bisa menambahkan komunikasi asinkron. Tujuannya bukan mengganti gRPC, tetapi menangani side effect yang tidak perlu memblokir response ke client.
 
----
+## 4.1 Tujuan Hari Ini
 
-## 4.1 Setup dependency
+- publish event `order.created` dari `order-service`
+- consume event itu di `product-service`
+- mengurangi stok setelah order dikonfirmasi
+
+## 4.2 Kapan gRPC saja tidak cukup
+
+Pada Hari 3, Order Service sudah bisa:
+
+- mengecek stok
+- mengambil detail produk
+- menghitung total harga
+- menyimpan order
+
+Tetapi masih ada satu konsekuensi lanjutan: stok produk perlu dikurangi.
+
+Konsekuensi seperti ini cocok dijadikan event karena client tidak perlu menunggu seluruh proses internal selesai untuk menerima respons order. Order cukup dikonfirmasi dulu, lalu service lain menangani side effect setelahnya.
+
+## 4.3 Cara berpikir sederhana: gRPC vs Kafka
+
+Pakai aturan praktis ini:
+
+- gRPC dipakai ketika service A butuh jawaban langsung dari service B
+- Kafka dipakai ketika service A hanya ingin memberi tahu bahwa sesuatu sudah terjadi
+
+Dalam alur order:
+
+- `CheckStock` dan `GetProduct` tetap sinkron via gRPC
+- `order.created` dikirim sebagai event async setelah order tersimpan
+
+Jadi Kafka di sini adalah pelengkap, bukan pengganti.
+
+## 4.4 Menambahkan Kafka producer di `order-service`
+
+Baru di tahap ini dependency Kafka dipasang, karena baru sekarang ada use case yang jelas.
 
 ```bash
-cd ../api-gateway
-
-npx @nestjs/cli new . --package-manager npm
-
-npm install @nestjs/config @nestjs/axios @nestjs/platform-fastify
-
-git init
+cd ../order-service
+npm install kafkajs
 ```
 
----
-
-## 4.2 Environment variables
-
-File: `.env`
-
-```env
-PORT=8080
-PRODUCT_SERVICE_URL=http://product-service:3001
-ORDER_SERVICE_URL=http://order-service:3002
-```
-
----
-
-## 4.3 Service proxy generik
-
-**File: `src/proxy/proxy.service.ts`**
-
-```typescript
-import { Injectable } from '@nestjs/common';
-import { HttpService } from '@nestjs/axios';
-import { firstValueFrom } from 'rxjs';
-
-@Injectable()
-export class ProxyService {
-  constructor(private readonly httpService: HttpService) {}
-
-  async forward(
-    method: string,
-    url: string,
-    body?: unknown,
-    headers: Record<string, string> = {},
-    params?: Record<string, any>,
-  ) {
-    const response = await firstValueFrom(
-      this.httpService.request({
-        method: method as any,
-        url,
-        data: body,
-        params,
-        headers,
-      }),
-    );
-    return response.data;
-  }
-}
-```
-
----
-
-## 4.4 Controller gateway untuk product dan order
-
-**File: `src/proxy/proxy.controller.ts`**
-
-```typescript
-import { All, Body, Controller, Headers, Param, Query, Req } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { ProxyService } from './proxy.service';
-
-@Controller('api')
-export class ProxyController {
-  constructor(
-    private readonly proxyService: ProxyService,
-    private readonly configService: ConfigService,
-  ) {}
-
-  @All('products')
-  handleProductsRoot(@Req() req: any, @Body() body: any, @Headers() headers: any, @Query() query: any) {
-    const base = this.configService.get('PRODUCT_SERVICE_URL');
-    return this.proxyService.forward(req.method, `${base}/api/products`, body, headers, query);
-  }
-
-  @All('products/:id')
-  handleProductsById(@Req() req: any, @Param('id') id: string, @Body() body: any, @Headers() headers: any, @Query() query: any) {
-    const base = this.configService.get('PRODUCT_SERVICE_URL');
-    return this.proxyService.forward(req.method, `${base}/api/products/${id}`, body, headers, query);
-  }
-
-  @All('orders')
-  handleOrdersRoot(@Req() req: any, @Body() body: any, @Headers() headers: any, @Query() query: any) {
-    const base = this.configService.get('ORDER_SERVICE_URL');
-    return this.proxyService.forward(req.method, `${base}/api/orders`, body, headers, query);
-  }
-
-  @All('orders/:id')
-  handleOrdersById(@Req() req: any, @Param('id') id: string, @Body() body: any, @Headers() headers: any, @Query() query: any) {
-    const base = this.configService.get('ORDER_SERVICE_URL');
-    return this.proxyService.forward(req.method, `${base}/api/orders/${id}`, body, headers, query);
-  }
-}
-```
-
----
-
-## 4.5 Module dan bootstrap gateway
-
-**File: `src/app.module.ts`**
+**File: `src/modules/order/order.module.ts`**
 
 ```typescript
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
-import { HttpModule } from '@nestjs/axios';
-import { ProxyController } from './proxy/proxy.controller';
-import { ProxyService } from './proxy/proxy.service';
+import { ClientsModule, Transport } from '@nestjs/microservices';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { SequelizeModule } from '@nestjs/sequelize';
+import { join } from 'path';
+import { Order } from './order.model';
+import { OrderController } from './order.controller';
+import { OrderService } from './order.service';
 
 @Module({
-  imports: [ConfigModule.forRoot({ isGlobal: true }), HttpModule],
-  controllers: [ProxyController],
-  providers: [ProxyService],
+  imports: [
+    ConfigModule,
+    SequelizeModule.forFeature([Order]),
+    ClientsModule.registerAsync([
+      {
+        name: 'PRODUCT_PACKAGE',
+        imports: [ConfigModule],
+        inject: [ConfigService],
+        useFactory: (config: ConfigService) => ({
+          transport: Transport.GRPC,
+          options: {
+            package: 'product',
+            protoPath: join(process.cwd(), 'proto/product/product.proto'),
+            url: config.get('PRODUCT_GRPC_URL'),
+          },
+        }),
+      },
+      {
+        name: 'ORDER_KAFKA',
+        imports: [ConfigModule],
+        inject: [ConfigService],
+        useFactory: (config: ConfigService) => ({
+          transport: Transport.KAFKA,
+          options: {
+            client: {
+              clientId: 'order-service',
+              brokers: (config.get('KAFKA_BROKERS') || 'localhost:9092').split(','),
+            },
+            producerOnlyMode: true,
+          },
+        }),
+      },
+    ]),
+  ],
+  controllers: [OrderController],
+  providers: [OrderService],
 })
-export class AppModule {}
+export class OrderModule {}
 ```
 
-**File: `src/main.ts`**
+Lalu emit event setelah order berhasil dibuat.
+
+**File: `src/modules/order/order.service.ts`**
 
 ```typescript
-import { NestFactory } from '@nestjs/core';
-import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
-import { AppModule } from './app.module';
+import { Inject, Injectable, OnModuleInit, BadRequestException } from '@nestjs/common';
+import { ClientGrpc, ClientKafka } from '@nestjs/microservices';
+import { InjectModel } from '@nestjs/sequelize';
+import { lastValueFrom } from 'rxjs';
+import { Order } from './order.model';
 
-async function bootstrap() {
-  const app = await NestFactory.create<NestFastifyApplication>(
-    AppModule,
-    new FastifyAdapter(),
-  );
-
-  await app.listen(Number(process.env.PORT || 8080), '0.0.0.0');
+interface ProductGrpcService {
+  CheckStock(data: { productId: number; quantity: number }): any;
+  GetProduct(data: { productId: number }): any;
 }
 
-bootstrap();
+@Injectable()
+export class OrderService implements OnModuleInit {
+  private productGrpcService: ProductGrpcService;
+
+  constructor(
+    @InjectModel(Order) private readonly orderModel: typeof Order,
+    @Inject('PRODUCT_PACKAGE') private readonly productGrpcClient: ClientGrpc,
+    @Inject('ORDER_KAFKA') private readonly kafkaClient: ClientKafka,
+  ) {}
+
+  async onModuleInit() {
+    this.productGrpcService =
+      this.productGrpcClient.getService<ProductGrpcService>('ProductService');
+    await this.kafkaClient.connect();
+  }
+
+  findAll() {
+    return this.orderModel.findAll({ order: [['id', 'ASC']] });
+  }
+
+  async create(payload: { productId: number; quantity: number }) {
+    const stockCheck = await lastValueFrom(
+      this.productGrpcService.CheckStock(payload),
+    );
+
+    if (!stockCheck.available) {
+      throw new BadRequestException(stockCheck.message);
+    }
+
+    const product = await lastValueFrom(
+      this.productGrpcService.GetProduct({ productId: payload.productId }),
+    );
+
+    const order = await this.orderModel.create({
+      productId: payload.productId,
+      quantity: payload.quantity,
+      totalPrice: Number(product.price) * payload.quantity,
+      status: 'confirmed',
+    });
+
+    this.kafkaClient.emit('order.created', {
+      orderId: order.id,
+      productId: order.productId,
+      quantity: order.quantity,
+      totalPrice: Number(order.totalPrice),
+      status: order.status,
+    });
+
+    return order;
+  }
+}
 ```
 
-Pada tahap ini, client cukup memanggil gateway. Misalnya `POST /api/products` atau `POST /api/orders` pada port **8080**.
+## 4.5 Menambahkan Kafka consumer di `product-service`
 
----
+Sekarang Product Service mendengarkan event tersebut dan mengurangi stok.
+
+```bash
+cd ../product-service
+npm install kafkajs
+```
+
+**File: `src/modules/product/product.kafka.controller.ts`**
+
+```typescript
+import { Controller } from '@nestjs/common';
+import { EventPattern, Payload } from '@nestjs/microservices';
+import { ProductService } from './product.service';
+
+@Controller()
+export class ProductKafkaController {
+  constructor(private readonly productService: ProductService) {}
+
+  @EventPattern('order.created')
+  async handleOrderCreated(
+    @Payload() payload: { productId: number; quantity: number; orderId: number },
+  ) {
+    await this.productService.decreaseStock(payload.productId, payload.quantity);
+  }
+}
+```
+
+Method `decreaseStock` sekarang memang diperlukan.
+
+**File: `src/modules/product/product.service.ts`**
+
+```typescript
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { InjectModel } from '@nestjs/sequelize';
+import { Product } from './product.model';
+import { CreateProductDto } from './dto/create-product.dto';
+
+@Injectable()
+export class ProductService {
+  constructor(@InjectModel(Product) private readonly productModel: typeof Product) {}
+
+  create(dto: CreateProductDto) {
+    return this.productModel.create({ ...dto });
+  }
+
+  findAll() {
+    return this.productModel.findAll({ order: [['id', 'ASC']] });
+  }
+
+  async findOne(id: number) {
+    const product = await this.productModel.findByPk(id);
+    if (!product) throw new NotFoundException('Produk tidak ditemukan');
+    return product;
+  }
+
+  async checkStock(productId: number, quantity: number) {
+    const product = await this.findOne(productId);
+    return {
+      available: product.stock >= quantity,
+      message: product.stock >= quantity ? 'Stok tersedia' : 'Stok tidak cukup',
+      currentStock: product.stock,
+    };
+  }
+
+  async decreaseStock(productId: number, quantity: number) {
+    const product = await this.findOne(productId);
+    if (product.stock < quantity) {
+      throw new BadRequestException('Stok tidak mencukupi');
+    }
+    product.stock = product.stock - quantity;
+    await product.save();
+    return product;
+  }
+}
+```
+
+## 4.6 Menjalankan dua mode komunikasi di Product Service
+
+Karena Product Service sekarang punya HTTP, gRPC, dan Kafka consumer, bootstrap-nya menampung lebih dari satu transport.
+
+Yang penting untuk dipahami bukan detail syntax-nya, tetapi bahwa satu service bisa punya beberapa interface:
+
+- HTTP untuk client eksternal
+- gRPC untuk request sinkron antar-service
+- Kafka untuk event async
+
+Begitu melihatnya sebagai tiga pintu masuk berbeda, arsitektur ini biasanya terasa jauh lebih sederhana.
+
+## 4.7 Hasil akhir alur order
+
+Setelah empat hari pertama, alurnya menjadi:
+
+1. client memanggil HTTP `POST /orders`
+2. Order Service memanggil Product Service via gRPC
+3. order tersimpan jika stok valid
+4. Order Service publish `order.created`
+5. Product Service consume event dan mengurangi stok
+
+Ini lebih ringan dipelajari karena tiap lapisan muncul saat memang dibutuhkan.
 
 ## Hasil hari ini
 
-- API Gateway berjalan di port 8080 sebagai single entry point
-- Semua request diteruskan ke service yang sesuai
-- Gateway tidak menyentuh database — hanya routing
-
----
+- Anda sudah melihat perbedaan komunikasi sinkron dan asinkron
+- `order-service` menerbitkan event `order.created`
+- `product-service` memproses event itu untuk mengurangi stok
 
 ➡️ Lanjut ke **[Hari 5 — Package.json & Build Scripts](./hari-5-api-gateway.md)**

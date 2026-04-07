@@ -1,120 +1,317 @@
 ---
-title: "Hari 1 — Setup Workspace, Shared Proto, dan Fondasi Project"
+title: "Hari 1 — Product Service HTTP"
 sidebar_position: 1
 ---
 
-# Hari 1 — Setup Workspace, Shared Proto, dan Fondasi Project
+# Hari 1 — Product Service HTTP
 
-Hari pertama dipakai untuk menyiapkan kerangka yang benar. Di microservice, struktur awal sangat penting karena kesalahan di sini akan terasa di semua langkah berikutnya.
+Hari pertama sengaja dibuat sesederhana mungkin. Kita hanya membangun satu service, satu database, dan satu jalur komunikasi: HTTP.
 
----
+## 1.1 Tujuan Hari Ini
 
-## 1.1 Membuat workspace lokal
+- membuat project `product-service`
+- menyiapkan model produk
+- menulis service inti
+- membuka endpoint HTTP untuk melihat dan menambah produk
+
+## 1.2 Kenapa kita mulai dari sini
+
+Sebelum membahas gRPC, Kafka, atau API Gateway, kita perlu punya satu service yang benar-benar dipahami alurnya. Dengan begitu, saat protokol baru muncul di hari berikutnya, Anda tahu komponen mana yang sedang diperluas.
+
+## 1.3 Gambaran alur yang akan dibangun
+
+Untuk hari ini, alurnya hanya ini:
+
+1. client mengirim request HTTP
+2. controller menerima request
+3. service menjalankan logika
+4. data produk disimpan ke database
+
+Belum ada service lain. Belum ada event. Fokus kita hanya memahami bentuk dasar satu service NestJS.
+
+## 1.4 Membuat project `product-service`
 
 ```bash
 mkdir microservices-nest
 cd microservices-nest
 
-mkdir proto-definitions
 mkdir product-service
-mkdir order-service
-mkdir api-gateway
+cd product-service
+
+npx @nestjs/cli new . --package-manager npm
+npm install @nestjs/config @nestjs/sequelize sequelize sequelize-typescript pg pg-hstore
+npm install class-validator class-transformer
 ```
 
----
+Dependensi di atas sudah cukup untuk kebutuhan hari pertama:
 
-## 1.2 Inisialisasi repo proto-definitions
+- NestJS untuk HTTP API
+- Sequelize untuk akses database Postgres
+- `class-validator` untuk validasi request body
 
-Repository ini hanya menyimpan kontrak `.proto`. Pada contoh ini kita buat dua file: `product.proto` untuk RPC terkait produk, dan `order.proto` bila kelak order juga ingin expose gRPC.
+## 1.5 Struktur direktori yang kita butuhkan
+
+Tidak perlu terlalu banyak folder dulu. Struktur minimum seperti ini sudah cukup:
+
+```text
+product-service/
+├── src/
+│   ├── main.ts
+│   ├── app.module.ts
+│   └── modules/
+│       └── product/
+│           ├── dto/
+│           │   └── create-product.dto.ts
+│           ├── product.controller.ts
+│           ├── product.model.ts
+│           ├── product.module.ts
+│           └── product.service.ts
+└── .env
+```
+
+Dengan struktur kecil seperti ini, Anda bisa langsung melihat batas tanggung jawab setiap file:
+
+- `model` untuk representasi tabel
+- `service` untuk logika bisnis
+- `controller` untuk HTTP endpoint
+
+## 1.6 Menyiapkan environment variables
+
+**File: `.env`**
+
+```env
+PORT=3001
+DB_HOST=localhost
+DB_PORT=5432
+DB_NAME=product_db
+DB_USER=postgres
+DB_PASSWORD=secret
+```
+
+Pada tahap ini kita belum perlu variabel untuk gRPC atau Kafka. Simpan hanya yang benar-benar dipakai.
+
+## 1.7 Membuat model produk
+
+Model ini cukup menyimpan data yang dibutuhkan untuk latihan awal: nama, deskripsi, harga, dan stok.
+
+**File: `src/modules/product/product.model.ts`**
+
+```typescript
+import { Table, Column, Model, DataType } from 'sequelize-typescript';
+
+@Table({ tableName: 'products' })
+export class Product extends Model<Product> {
+  @Column({ primaryKey: true, autoIncrement: true, type: DataType.INTEGER })
+  declare id: number;
+
+  @Column({ allowNull: false, type: DataType.STRING(150) })
+  declare name: string;
+
+  @Column({ allowNull: true, type: DataType.TEXT })
+  declare description: string;
+
+  @Column({ allowNull: false, type: DataType.DECIMAL(14, 2) })
+  declare price: number;
+
+  @Column({ allowNull: false, defaultValue: 0, type: DataType.INTEGER })
+  declare stock: number;
+}
+```
+
+## 1.8 Menulis DTO dan service inti
+
+Mulailah dari operasi yang paling mudah diverifikasi: membuat produk dan melihat daftar produk.
+
+**File: `src/modules/product/dto/create-product.dto.ts`**
+
+```typescript
+import { IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Min } from 'class-validator';
+
+export class CreateProductDto {
+  @IsString()
+  @IsNotEmpty()
+  name: string;
+
+  @IsOptional()
+  @IsString()
+  description?: string;
+
+  @IsNumber()
+  @Min(1)
+  price: number;
+
+  @IsInt()
+  @Min(0)
+  stock: number;
+}
+```
+
+**File: `src/modules/product/product.service.ts`**
+
+```typescript
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectModel } from '@nestjs/sequelize';
+import { Product } from './product.model';
+import { CreateProductDto } from './dto/create-product.dto';
+
+@Injectable()
+export class ProductService {
+  constructor(@InjectModel(Product) private readonly productModel: typeof Product) {}
+
+  create(dto: CreateProductDto) {
+    return this.productModel.create({ ...dto });
+  }
+
+  findAll() {
+    return this.productModel.findAll({ order: [['id', 'ASC']] });
+  }
+
+  async findOne(id: number) {
+    const product = await this.productModel.findByPk(id);
+    if (!product) throw new NotFoundException('Produk tidak ditemukan');
+    return product;
+  }
+}
+```
+
+Perhatikan bahwa kita belum menulis `checkStock` atau `decreaseStock`. Method itu baru relevan ketika service lain mulai bergantung pada Product Service.
+
+## 1.9 Membuka endpoint HTTP
+
+Sekarang kita expose logika tadi lewat controller biasa.
+
+**File: `src/modules/product/product.controller.ts`**
+
+```typescript
+import { Body, Controller, Get, Param, ParseIntPipe, Post } from '@nestjs/common';
+import { ProductService } from './product.service';
+import { CreateProductDto } from './dto/create-product.dto';
+
+@Controller('products')
+export class ProductController {
+  constructor(private readonly productService: ProductService) {}
+
+  @Get()
+  findAll() {
+    return this.productService.findAll();
+  }
+
+  @Get(':id')
+  findOne(@Param('id', ParseIntPipe) id: number) {
+    return this.productService.findOne(id);
+  }
+
+  @Post()
+  create(@Body() dto: CreateProductDto) {
+    return this.productService.create(dto);
+  }
+}
+```
+
+HTTP endpoint ini cukup untuk membuktikan bahwa satu service sudah hidup dan bisa dipakai client.
+
+## 1.10 Merakit module dan bootstrap
+
+**File: `src/modules/product/product.module.ts`**
+
+```typescript
+import { Module } from '@nestjs/common';
+import { SequelizeModule } from '@nestjs/sequelize';
+import { Product } from './product.model';
+import { ProductController } from './product.controller';
+import { ProductService } from './product.service';
+
+@Module({
+  imports: [SequelizeModule.forFeature([Product])],
+  controllers: [ProductController],
+  providers: [ProductService],
+  exports: [ProductService],
+})
+export class ProductModule {}
+```
+
+**File: `src/app.module.ts`**
+
+```typescript
+import { Module } from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { SequelizeModule } from '@nestjs/sequelize';
+import { ProductModule } from './modules/product/product.module';
+import { Product } from './modules/product/product.model';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
+    SequelizeModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        dialect: 'postgres',
+        host: config.get('DB_HOST'),
+        port: Number(config.get('DB_PORT')),
+        database: config.get('DB_NAME'),
+        username: config.get('DB_USER'),
+        password: config.get('DB_PASSWORD'),
+        autoLoadModels: true,
+        synchronize: true,
+        models: [Product],
+      }),
+    }),
+    ProductModule,
+  ],
+})
+export class AppModule {}
+```
+
+**File: `src/main.ts`**
+
+```typescript
+import { ValidationPipe } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
+import { AppModule } from './app.module';
+
+async function bootstrap() {
+  const app = await NestFactory.create<NestFastifyApplication>(
+    AppModule,
+    new FastifyAdapter(),
+  );
+
+  app.setGlobalPrefix('api');
+  app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+
+  await app.listen(Number(process.env.PORT || 3001), '0.0.0.0');
+}
+
+bootstrap();
+```
+
+## 1.11 Cara mencoba hasilnya
+
+Jalankan service, lalu kirim request sederhana:
 
 ```bash
-cd proto-definitions
-git init
-mkdir -p product order
+curl -X POST http://localhost:3001/api/products \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Mechanical Keyboard",
+    "description": "Layout 75 persen",
+    "price": 1250000,
+    "stock": 10
+  }'
 ```
 
-**File: `proto-definitions/product/product.proto`**
+Lalu cek daftar produk:
 
-```protobuf
-syntax = "proto3";
-
-package product;
-
-option go_package = "product";
-option java_multiple_files = true;
-
-service ProductService {
-  rpc CheckStock (CheckStockRequest) returns (CheckStockResponse);
-  rpc GetProduct (GetProductRequest) returns (GetProductResponse);
-}
-
-message CheckStockRequest {
-  int32 productId = 1;
-  int32 quantity = 2;
-}
-
-message CheckStockResponse {
-  bool available = 1;
-  string message = 2;
-  int32 currentStock = 3;
-}
-
-message GetProductRequest {
-  int32 productId = 1;
-}
-
-message GetProductResponse {
-  int32 id = 1;
-  string name = 2;
-  double price = 3;
-  int32 stock = 4;
-}
+```bash
+curl http://localhost:3001/api/products
 ```
 
-**File: `proto-definitions/order/order.proto`**
-
-```protobuf
-syntax = "proto3";
-
-package order;
-
-option go_package = "order";
-
-service OrderService {
-  rpc GetOrder (GetOrderRequest) returns (GetOrderResponse);
-}
-
-message GetOrderRequest {
-  int32 orderId = 1;
-}
-
-message GetOrderResponse {
-  int32 id = 1;
-  int32 productId = 2;
-  int32 quantity = 3;
-  double totalPrice = 4;
-  string status = 5;
-}
-```
-
----
-
-## 1.3 Kenapa Git submodules dipakai di sini
-
-Git submodules bukan keharusan mutlak, tetapi untuk studi kasus ini submodule sangat masuk akal karena Anda memang ingin mempelajari project terpisah tanpa monorepo, sambil tetap berbagi contract proto yang sama.
-
-Jadi di panduan ini submodule dianggap penting, walaupun pada project nyata beberapa tim memilih package registry internal atau codegen pipeline terpusat.
-
----
+Jika dua request ini berhasil, berarti pondasi service pertama sudah benar.
 
 ## Hasil hari ini
 
-Di akhir Hari 1, Anda memiliki:
+- Anda punya satu `product-service` yang bisa dijalankan sendiri
+- Produk bisa dibuat dan dibaca lewat HTTP
+- Alur controller → service → database sudah terlihat jelas
 
-- Struktur folder workspace `microservices-nest/`
-- Repository `proto-definitions` dengan file `.proto` untuk Product dan Order
-- Pemahaman mengapa shared contract penting dalam arsitektur microservice
-
----
-
-➡️ Lanjut ke **[Hari 2 — Product Service](./hari-2-product-service.md)**
+➡️ Lanjut ke **[Hari 2 — Order Service dan Proto](./hari-2-product-service.md)**
