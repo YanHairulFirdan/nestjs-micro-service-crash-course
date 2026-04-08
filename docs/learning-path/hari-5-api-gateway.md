@@ -34,9 +34,29 @@ Pegang aturan sederhana ini:
 
 Kalau gateway mulai menghitung stok, membuat order, atau membaca database sendiri, berarti desainnya sudah bergeser terlalu jauh.
 
-## 5.4 Struktur minimum `api-gateway`
+## 5.4 Scaffold project `api-gateway`
 
-Tidak perlu banyak file. Cukup bentuk tipis seperti ini:
+Karena file gateway di hari ini masih berupa file Nest standar, lebih cepat kalau kita buat dulu lewat CLI.
+
+```bash
+cd ../
+
+mkdir api-gateway
+cd api-gateway
+
+nest new . --package-manager npm
+npm install @nestjs/config @nestjs/axios
+nest g module modules/product --no-spec
+nest g controller modules/product --no-spec
+nest g module modules/order --no-spec
+nest g controller modules/order --no-spec
+```
+
+Di tahap ini, Nest CLI cukup dipakai untuk file standar seperti `module` dan `controller`. File seperti `.env`, wiring `AppModule`, dan isi controller proxy tetap kita tulis manual karena itu bagian yang memang perlu dipahami.
+
+## 5.5 Struktur minimum setelah scaffold
+
+Setelah command di atas dijalankan, bentuk minimumnya akan terlihat seperti ini:
 
 ```text
 api-gateway/
@@ -45,15 +65,17 @@ api-gateway/
 │   ├── app.module.ts
 │   └── modules/
 │       ├── product/
-│       │   └── product.controller.ts
+│       │   ├── product.controller.ts
+│       │   └── product.module.ts
 │       └── order/
-│           └── order.controller.ts
+│           ├── order.controller.ts
+│           └── order.module.ts
 └── .env
 ```
 
 Dengan struktur ini, setiap controller gateway hanya bertugas sebagai proxy HTTP.
 
-## 5.5 Environment yang dibutuhkan
+## 5.6 Environment yang dibutuhkan
 
 Gateway cukup tahu ke mana request harus diteruskan.
 
@@ -67,9 +89,9 @@ ORDER_SERVICE_URL=http://localhost:3002
 
 Nanti pada Docker Compose, hostname ini akan berubah menjadi nama service container.
 
-## 5.6 Konfigurasi module minimum
+## 5.7 Konfigurasi module minimum
 
-Gateway cukup memakai `HttpModule` dan `ConfigModule`.
+Module dan controller dasar tadi sudah dibuat oleh CLI. Sekarang kita hanya melengkapi `AppModule` supaya gateway punya akses ke env dan HTTP client.
 
 **File: `src/app.module.ts`**
 
@@ -92,7 +114,7 @@ export class AppModule {}
 
 Tidak ada model, repository, atau Kafka client di gateway karena memang bukan itu tugasnya.
 
-## 5.7 Contoh proxy untuk produk
+## 5.8 Contoh proxy untuk produk
 
 Snippet ini cukup untuk menunjukkan pola dasarnya: baca base URL dari env, lalu forward request ke Product Service.
 
@@ -167,7 +189,7 @@ export class OrderController {
 }
 ```
 
-## 5.8 Hal minimum yang perlu diverifikasi
+## 5.9 Hal minimum yang perlu diverifikasi
 
 Setelah gateway hidup, cek tiga hal ini:
 
