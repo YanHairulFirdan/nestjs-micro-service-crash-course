@@ -38,9 +38,12 @@ cd microservices-nest
 mkdir product-service
 cd product-service
 
-npx @nestjs/cli new . --package-manager npm
+nest new . --package-manager npm
 npm install @nestjs/config @nestjs/sequelize sequelize sequelize-typescript pg pg-hstore
 npm install class-validator class-transformer
+nest g module modules/product --no-spec
+nest g controller modules/product --no-spec
+nest g service modules/product --no-spec
 ```
 
 Dependensi di atas sudah cukup untuk kebutuhan hari pertama:
@@ -48,6 +51,8 @@ Dependensi di atas sudah cukup untuk kebutuhan hari pertama:
 - NestJS untuk HTTP API
 - Sequelize untuk akses database Postgres
 - `class-validator` untuk validasi request body
+
+Untuk file Nest yang standar, pakai CLI global supaya struktur awalnya konsisten. File seperti `dto` dan `model` tetap kita tulis manual karena isinya spesifik ke kebutuhan Sequelize dan latihan hari ini.
 
 ## 1.5 Struktur direktori yang kita butuhkan
 
