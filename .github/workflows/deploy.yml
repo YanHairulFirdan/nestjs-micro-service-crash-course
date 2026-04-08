@@ -4,6 +4,18 @@ on:
   push:
     branches:
       - master
+    paths:
+      - '.github/workflows/deploy.yml'
+      - 'docs/**'
+      - 'src/**'
+      - 'static/**'
+      - 'blog/**'
+      - 'docusaurus.config.ts'
+      - 'sidebars.ts'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig.json'
+      - 'README.md'
   workflow_dispatch:
 
 permissions:
