@@ -83,8 +83,9 @@ Gateway cukup tahu ke mana request harus diteruskan.
 
 ```env
 PORT=8080
-PRODUCT_SERVICE_URL=http://localhost:3001
-ORDER_SERVICE_URL=http://localhost:3002
+# URLnya bisa disesuaikan
+PRODUCT_SERVICE_URL=http://localhost:3001/api/v1/products
+ORDER_SERVICE_URL=http://localhost:3002/api/v1/orders
 ```
 
 Nanti pada Docker Compose, hostname ini akan berubah menjadi nama service container.
@@ -149,42 +150,42 @@ Snippet ini cukup untuk menunjukkan pola dasarnya: baca base URL dari env, lalu 
 **File: `src/modules/product/product.controller.ts`**
 
 ```typescript
-import { Body, Controller, Get, Param, Post } from "@nestjs/common";
 import { HttpService } from "@nestjs/axios";
+import { Body, Controller, Get, Param, Post } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { firstValueFrom } from "rxjs";
+import { firstValueFrom, retry } from "rxjs";
 
 @Controller("api/products")
 export class ProductController {
+  private baseUrl: string = "";
+
   constructor(
     private readonly http: HttpService,
     private readonly config: ConfigService,
-  ) {}
+  ) {
+    this.baseUrl = this.config.get<string>("PRODUCT_SERVICE_URL") as string;
+  }
 
   @Get()
   async findAll() {
-    const baseUrl = this.config.get<string>("PRODUCT_SERVICE_URL");
-    const response = await firstValueFrom(
-      this.http.get(`${baseUrl}/api/products`),
-    );
+    const response = await firstValueFrom(this.http.get(this.baseUrl));
+
     return response.data;
   }
 
   @Get(":id")
   async findOne(@Param("id") id: string) {
-    const baseUrl = this.config.get<string>("PRODUCT_SERVICE_URL");
     const response = await firstValueFrom(
-      this.http.get(`${baseUrl}/api/products/${id}`),
+      this.http.get(`${this.baseUrl}/${id}`),
     );
+
     return response.data;
   }
 
   @Post()
   async create(@Body() body: Record<string, unknown>) {
-    const baseUrl = this.config.get<string>("PRODUCT_SERVICE_URL");
-    const response = await firstValueFrom(
-      this.http.post(`${baseUrl}/api/products`, body),
-    );
+    const response = await firstValueFrom(this.http.post(this.baseUrl, body));
+
     return response.data;
   }
 }
@@ -195,33 +196,33 @@ Pola untuk `OrderController` sama: ganti base URL dan path downstream-nya.
 **File: `src/modules/order/order.controller.ts`**
 
 ```typescript
-import { Body, Controller, Get, Post } from "@nestjs/common";
 import { HttpService } from "@nestjs/axios";
+import { Body, Controller, Get, Post } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { firstValueFrom } from "rxjs";
 
 @Controller("api/orders")
 export class OrderController {
+  private baseUrl: string = "";
+
   constructor(
     private readonly http: HttpService,
     private readonly config: ConfigService,
-  ) {}
+  ) {
+    this.baseUrl = this.config.get<string>("ORDER_SERVICE_URL") as string;
+  }
 
   @Get()
   async findAll() {
-    const baseUrl = this.config.get<string>("ORDER_SERVICE_URL");
-    const response = await firstValueFrom(
-      this.http.get(`${baseUrl}/api/orders`),
-    );
+    const response = await firstValueFrom(this.http.get(this.baseUrl));
+
     return response.data;
   }
 
   @Post()
   async create(@Body() body: Record<string, unknown>) {
-    const baseUrl = this.config.get<string>("ORDER_SERVICE_URL");
-    const response = await firstValueFrom(
-      this.http.post(`${baseUrl}/api/orders`, body),
-    );
+    const response = await firstValueFrom(this.http.post(this.baseUrl, body));
+
     return response.data;
   }
 }
