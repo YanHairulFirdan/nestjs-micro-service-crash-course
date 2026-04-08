@@ -96,20 +96,48 @@ Module dan controller dasar tadi sudah dibuat oleh CLI. Sekarang kita hanya mele
 **File: `src/app.module.ts`**
 
 ```typescript
-import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
-import { HttpModule } from '@nestjs/axios';
-import { ProductController } from './modules/product/product.controller';
-import { OrderController } from './modules/order/order.controller';
+import { Module } from "@nestjs/common";
+import { ProductModule } from "./modules/product/product.module";
+import { OrderModule } from "./modules/order/order.module";
+import { ConfigModule } from "@nestjs/config";
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
-    HttpModule,
+    ProductModule,
+    OrderModule,
   ],
-  controllers: [ProductController, OrderController],
+  controllers: [],
 })
 export class AppModule {}
+```
+
+**File: `src/modules/order/order.module.ts`**
+
+```typescript
+import { Module } from "@nestjs/common";
+import { OrderController } from "./order.controller";
+import { HttpModule } from "@nestjs/axios";
+
+@Module({
+  imports: [HttpModule],
+  controllers: [OrderController],
+})
+export class OrderModule {}
+```
+
+**File: `src/modules/product/product.module.ts`**
+
+```typescript
+import { Module } from "@nestjs/common";
+import { ProductController } from "./product.controller";
+import { HttpModule } from "@nestjs/axios";
+
+@Module({
+  imports: [HttpModule],
+  controllers: [ProductController],
+})
+export class ProductModule {}
 ```
 
 Tidak ada model, repository, atau Kafka client di gateway karena memang bukan itu tugasnya.
@@ -121,12 +149,12 @@ Snippet ini cukup untuk menunjukkan pola dasarnya: baca base URL dari env, lalu 
 **File: `src/modules/product/product.controller.ts`**
 
 ```typescript
-import { Body, Controller, Get, Param, Post } from '@nestjs/common';
-import { HttpService } from '@nestjs/axios';
-import { ConfigService } from '@nestjs/config';
-import { firstValueFrom } from 'rxjs';
+import { Body, Controller, Get, Param, Post } from "@nestjs/common";
+import { HttpService } from "@nestjs/axios";
+import { ConfigService } from "@nestjs/config";
+import { firstValueFrom } from "rxjs";
 
-@Controller('api/products')
+@Controller("api/products")
 export class ProductController {
   constructor(
     private readonly http: HttpService,
@@ -135,22 +163,28 @@ export class ProductController {
 
   @Get()
   async findAll() {
-    const baseUrl = this.config.get<string>('PRODUCT_SERVICE_URL');
-    const response = await firstValueFrom(this.http.get(`${baseUrl}/api/products`));
+    const baseUrl = this.config.get<string>("PRODUCT_SERVICE_URL");
+    const response = await firstValueFrom(
+      this.http.get(`${baseUrl}/api/products`),
+    );
     return response.data;
   }
 
-  @Get(':id')
-  async findOne(@Param('id') id: string) {
-    const baseUrl = this.config.get<string>('PRODUCT_SERVICE_URL');
-    const response = await firstValueFrom(this.http.get(`${baseUrl}/api/products/${id}`));
+  @Get(":id")
+  async findOne(@Param("id") id: string) {
+    const baseUrl = this.config.get<string>("PRODUCT_SERVICE_URL");
+    const response = await firstValueFrom(
+      this.http.get(`${baseUrl}/api/products/${id}`),
+    );
     return response.data;
   }
 
   @Post()
   async create(@Body() body: Record<string, unknown>) {
-    const baseUrl = this.config.get<string>('PRODUCT_SERVICE_URL');
-    const response = await firstValueFrom(this.http.post(`${baseUrl}/api/products`, body));
+    const baseUrl = this.config.get<string>("PRODUCT_SERVICE_URL");
+    const response = await firstValueFrom(
+      this.http.post(`${baseUrl}/api/products`, body),
+    );
     return response.data;
   }
 }
@@ -161,12 +195,12 @@ Pola untuk `OrderController` sama: ganti base URL dan path downstream-nya.
 **File: `src/modules/order/order.controller.ts`**
 
 ```typescript
-import { Body, Controller, Get, Post } from '@nestjs/common';
-import { HttpService } from '@nestjs/axios';
-import { ConfigService } from '@nestjs/config';
-import { firstValueFrom } from 'rxjs';
+import { Body, Controller, Get, Post } from "@nestjs/common";
+import { HttpService } from "@nestjs/axios";
+import { ConfigService } from "@nestjs/config";
+import { firstValueFrom } from "rxjs";
 
-@Controller('api/orders')
+@Controller("api/orders")
 export class OrderController {
   constructor(
     private readonly http: HttpService,
@@ -175,15 +209,19 @@ export class OrderController {
 
   @Get()
   async findAll() {
-    const baseUrl = this.config.get<string>('ORDER_SERVICE_URL');
-    const response = await firstValueFrom(this.http.get(`${baseUrl}/api/orders`));
+    const baseUrl = this.config.get<string>("ORDER_SERVICE_URL");
+    const response = await firstValueFrom(
+      this.http.get(`${baseUrl}/api/orders`),
+    );
     return response.data;
   }
 
   @Post()
   async create(@Body() body: Record<string, unknown>) {
-    const baseUrl = this.config.get<string>('ORDER_SERVICE_URL');
-    const response = await firstValueFrom(this.http.post(`${baseUrl}/api/orders`, body));
+    const baseUrl = this.config.get<string>("ORDER_SERVICE_URL");
+    const response = await firstValueFrom(
+      this.http.post(`${baseUrl}/api/orders`, body),
+    );
     return response.data;
   }
 }
