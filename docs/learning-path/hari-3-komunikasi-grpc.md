@@ -47,20 +47,20 @@ Lalu gunakan file proto yang sudah disiapkan kemarin.
 **File: `src/modules/product/product.grpc.controller.ts`**
 
 ```typescript
-import { Controller } from '@nestjs/common';
-import { GrpcMethod } from '@nestjs/microservices';
-import { ProductService } from './product.service';
+import { Controller } from "@nestjs/common";
+import { GrpcMethod } from "@nestjs/microservices";
+import { ProductService } from "./product.service";
 
 @Controller()
 export class ProductGrpcController {
   constructor(private readonly productService: ProductService) {}
 
-  @GrpcMethod('ProductService', 'CheckStock')
+  @GrpcMethod("ProductService", "CheckStock")
   checkStock(data: { productId: number; quantity: number }) {
     return this.productService.checkStock(data.productId, data.quantity);
   }
 
-  @GrpcMethod('ProductService', 'GetProduct')
+  @GrpcMethod("ProductService", "GetProduct")
   async getProduct(data: { productId: number }) {
     const product = await this.productService.findOne(data.productId);
     return {
@@ -78,26 +78,28 @@ Karena gRPC butuh method di level service, tambahkan dua method kecil berikut:
 **File: `src/modules/product/product.service.ts`**
 
 ```typescript
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { InjectModel } from '@nestjs/sequelize';
-import { Product } from './product.model';
-import { CreateProductDto } from './dto/create-product.dto';
+import { Injectable, NotFoundException } from "@nestjs/common";
+import { InjectModel } from "@nestjs/sequelize";
+import { Product } from "./product.model";
+import { CreateProductDto } from "./dto/create-product.dto";
 
 @Injectable()
 export class ProductService {
-  constructor(@InjectModel(Product) private readonly productModel: typeof Product) {}
+  constructor(
+    @InjectModel(Product) private readonly productModel: typeof Product,
+  ) {}
 
   create(dto: CreateProductDto) {
     return this.productModel.create({ ...dto });
   }
 
   findAll() {
-    return this.productModel.findAll({ order: [['id', 'ASC']] });
+    return this.productModel.findAll({ order: [["id", "ASC"]] });
   }
 
   async findOne(id: number) {
     const product = await this.productModel.findByPk(id);
-    if (!product) throw new NotFoundException('Produk tidak ditemukan');
+    if (!product) throw new NotFoundException("Produk tidak ditemukan");
     return product;
   }
 
@@ -105,7 +107,7 @@ export class ProductService {
     const product = await this.findOne(productId);
     return {
       available: product.stock >= quantity,
-      message: product.stock >= quantity ? 'Stok tersedia' : 'Stok tidak cukup',
+      message: product.stock >= quantity ? "Stok tersedia" : "Stok tidak cukup",
       currentStock: product.stock,
     };
   }
@@ -121,12 +123,12 @@ Controller gRPC tidak akan aktif kalau belum didaftarkan ke `ProductModule`.
 **File: `src/modules/product/product.module.ts`**
 
 ```typescript
-import { Module } from '@nestjs/common';
-import { SequelizeModule } from '@nestjs/sequelize';
-import { Product } from './product.model';
-import { ProductController } from './product.controller';
-import { ProductGrpcController } from './product.grpc.controller';
-import { ProductService } from './product.service';
+import { Module } from "@nestjs/common";
+import { SequelizeModule } from "@nestjs/sequelize";
+import { Product } from "./product.model";
+import { ProductController } from "./product.controller";
+import { ProductGrpcController } from "./product.grpc.controller";
+import { ProductService } from "./product.service";
 
 @Module({
   imports: [SequelizeModule.forFeature([Product])],
@@ -174,12 +176,15 @@ Contoh bootstrap yang paling penting adalah menambahkan microservice gRPC tanpa 
 **File: `src/main.ts`**
 
 ```typescript
-import { ValidationPipe } from '@nestjs/common';
-import { NestFactory } from '@nestjs/core';
-import { Transport } from '@nestjs/microservices';
-import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
-import { join } from 'path';
-import { AppModule } from './app.module';
+import { ValidationPipe } from "@nestjs/common";
+import { NestFactory } from "@nestjs/core";
+import { Transport } from "@nestjs/microservices";
+import {
+  FastifyAdapter,
+  NestFastifyApplication,
+} from "@nestjs/platform-fastify";
+import { join } from "path";
+import { AppModule } from "./app.module";
 
 async function bootstrap() {
   const app = await NestFactory.create<NestFastifyApplication>(
@@ -190,17 +195,17 @@ async function bootstrap() {
   app.connectMicroservice({
     transport: Transport.GRPC,
     options: {
-      package: 'product',
-      protoPath: join(process.cwd(), 'proto/product/product.proto'),
-      url: process.env.GRPC_URL || '0.0.0.0:50051',
+      package: "product",
+      protoPath: join(process.cwd(), "proto/product/product.proto"),
+      url: process.env.GRPC_URL || "0.0.0.0:50051",
     },
   });
 
-  app.setGlobalPrefix('api');
+  app.setGlobalPrefix("api");
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
 
   await app.startAllMicroservices();
-  await app.listen(Number(process.env.PORT || 3001), '0.0.0.0');
+  await app.listen(Number(process.env.PORT || 3001), "0.0.0.0");
 }
 
 bootstrap();
@@ -222,14 +227,14 @@ Di module Order, register gRPC client untuk Product Service.
 **File: `src/modules/order/order.module.ts`**
 
 ```typescript
-import { Module } from '@nestjs/common';
-import { ClientsModule, Transport } from '@nestjs/microservices';
-import { ConfigModule, ConfigService } from '@nestjs/config';
-import { SequelizeModule } from '@nestjs/sequelize';
-import { join } from 'path';
-import { Order } from './order.model';
-import { OrderController } from './order.controller';
-import { OrderService } from './order.service';
+import { Module } from "@nestjs/common";
+import { SequelizeModule } from "@nestjs/sequelize";
+import { OrderController } from "./order.controller";
+import { Order } from "./order.model";
+import { OrderService } from "./order.service";
+import { ConfigModule, ConfigService } from "@nestjs/config";
+import { ClientsModule, GrpcOptions, Transport } from "@nestjs/microservices";
+import { join } from "path";
 
 @Module({
   imports: [
@@ -237,15 +242,15 @@ import { OrderService } from './order.service';
     SequelizeModule.forFeature([Order]),
     ClientsModule.registerAsync([
       {
-        name: 'PRODUCT_PACKAGE',
+        name: "PRODUCT_PACKAGE",
         imports: [ConfigModule],
         inject: [ConfigService],
-        useFactory: (config: ConfigService) => ({
+        useFactory: (config: ConfigService): GrpcOptions => ({
           transport: Transport.GRPC,
           options: {
-            package: 'product',
-            protoPath: join(process.cwd(), 'proto/product/product.proto'),
-            url: config.get('PRODUCT_GRPC_URL'),
+            package: "product",
+            protoPath: join(process.cwd(), "proto/product/product.proto"),
+            url: config.get("PRODUCT_GRPC"),
           },
         }),
       },
@@ -253,6 +258,7 @@ import { OrderService } from './order.service';
   ],
   controllers: [OrderController],
   providers: [OrderService],
+  exports: [OrderService],
 })
 export class OrderModule {}
 ```
@@ -270,11 +276,30 @@ Sekarang alur order menjadi lebih realistis:
 **File: `src/modules/order/order.service.ts`**
 
 ```typescript
-import { Inject, Injectable, OnModuleInit, BadRequestException } from '@nestjs/common';
-import { ClientGrpc } from '@nestjs/microservices';
-import { InjectModel } from '@nestjs/sequelize';
-import { lastValueFrom } from 'rxjs';
-import { Order } from './order.model';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  OnModuleInit,
+} from "@nestjs/common";
+import { InjectModel } from "@nestjs/sequelize";
+import { Order } from "./order.model";
+import { CreateOrderDto } from "./dto/create-order.dto";
+import type { ClientGrpc } from "@nestjs/microservices";
+import { lastValueFrom } from "rxjs";
+
+interface CheckStockrResponse {
+  available: boolean;
+  currentStock: number;
+  message: string;
+}
+
+interface GetProductResponse {
+  id: number;
+  name: string;
+  price: number;
+  stock: number;
+}
 
 interface ProductGrpcService {
   CheckStock(data: { productId: number; quantity: number }): any;
@@ -287,36 +312,39 @@ export class OrderService implements OnModuleInit {
 
   constructor(
     @InjectModel(Order) private readonly orderModel: typeof Order,
-    @Inject('PRODUCT_PACKAGE') private readonly productGrpcClient: ClientGrpc,
+    @Inject("PRODUCT_PACKAGE") private readonly productGrpcClient: ClientGrpc,
   ) {}
 
   onModuleInit() {
     this.productGrpcService =
-      this.productGrpcClient.getService<ProductGrpcService>('ProductService');
+      this.productGrpcClient.getService<ProductGrpcService>("ProductService");
   }
 
   findAll() {
-    return this.orderModel.findAll({ order: [['id', 'ASC']] });
+    return this.orderModel.findAll();
   }
 
-  async create(payload: { productId: number; quantity: number }) {
-    const stockCheck = await lastValueFrom(
-      this.productGrpcService.CheckStock(payload),
+  async create(dto: CreateOrderDto) {
+    const stockCheck: CheckStockrResponse = await lastValueFrom(
+      this.productGrpcService.CheckStock({
+        productId: dto.product_id,
+        quantity: dto.quantity,
+      }),
     );
 
-    if (!stockCheck.available) {
+    if (!stockCheck.availability) {
       throw new BadRequestException(stockCheck.message);
     }
 
-    const product = await lastValueFrom(
-      this.productGrpcService.GetProduct({ productId: payload.productId }),
+    const product: GetProductResponse = await lastValueFrom(
+      this.productGrpcService.GetProduct({ productId: dto.product_id }),
     );
 
     return this.orderModel.create({
-      productId: payload.productId,
-      quantity: payload.quantity,
-      totalPrice: Number(product.price) * payload.quantity,
-      status: 'confirmed',
+      productId: dto.product_id,
+      quantity: dto.quantity,
+      totalPrice: Number(product.price) * dto.quantity,
+      status: "approved",
     });
   }
 }
