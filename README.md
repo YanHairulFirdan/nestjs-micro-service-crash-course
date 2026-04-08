@@ -59,6 +59,11 @@ Setup yang perlu aktif di repository GitHub:
 - branch utama: `master`
 - GitHub Pages source: `GitHub Actions`
 
+Jika repository belum pernah mengaktifkan Pages, pilih salah satu:
+
+- aktifkan sekali secara manual di `Settings > Pages > Source = GitHub Actions`
+- atau buat secret repository `PAGES_DEPLOY_TOKEN` berisi Personal Access Token yang punya izin `repo` dan `pages:write`, agar workflow bisa mencoba enable Pages otomatis
+
 Alur deploy:
 
 - setiap push ke `master` yang mengubah file site akan memicu build dan deploy
