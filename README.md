@@ -54,6 +54,20 @@ Project ini dikonfigurasi untuk GitHub Pages repository:
 
 Deploy otomatis dilakukan lewat workflow GitHub Actions di `.github/workflows/deploy.yml`.
 
+Setup yang perlu aktif di repository GitHub:
+
+- branch utama: `master`
+- GitHub Pages source: `GitHub Actions`
+
+Alur deploy:
+
+- setiap push ke `master` yang mengubah file site akan memicu build dan deploy
+- deploy juga bisa dijalankan manual dari tab Actions lewat trigger `workflow_dispatch`
+
+Jika workflow pertama sudah sukses, site akan tersedia di:
+
+`https://yanhairulfirdan.github.io/nestjs-micro-service-crash-course/`
+
 ## Catatan
 
 - Folder `build/`, `node_modules/`, `.docusaurus/`, dan artefak workspace lokal diabaikan lewat `.gitignore`.
