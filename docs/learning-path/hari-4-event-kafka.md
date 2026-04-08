@@ -127,6 +127,7 @@ import { ClientGrpc, ClientKafka } from '@nestjs/microservices';
 import { InjectModel } from '@nestjs/sequelize';
 import { lastValueFrom } from 'rxjs';
 import { Order } from './order.model';
+import type { Status } from './order.enum';
 
 interface ProductGrpcService {
   CheckStock(data: { productId: number; quantity: number }): any;
@@ -166,11 +167,13 @@ export class OrderService implements OnModuleInit {
       this.productGrpcService.GetProduct({ productId: payload.productId }),
     );
 
+    const status: Status = 'approved';
+
     const order = await this.orderModel.create({
       productId: payload.productId,
       quantity: payload.quantity,
       totalPrice: Number(product.price) * payload.quantity,
-      status: 'confirmed',
+      status,
     });
 
     this.kafkaClient.emit('order.created', {
