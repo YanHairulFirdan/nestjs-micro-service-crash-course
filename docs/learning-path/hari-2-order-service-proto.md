@@ -47,12 +47,17 @@ Tiga folder ini cukup untuk dua hari pertama. Kita belum perlu API Gateway.
 ```bash
 cd order-service
 
-npx @nestjs/cli new . --package-manager npm
+nest new . --package-manager npm
 npm install @nestjs/config @nestjs/sequelize sequelize sequelize-typescript pg pg-hstore
 npm install class-validator class-transformer
+nest g module modules/order --no-spec
+nest g controller modules/order --no-spec
+nest g service modules/order --no-spec
 ```
 
 Perhatikan bahwa dependency hari ini masih sederhana. Kita belum memasang Kafka client, dan gRPC belum dipakai di kode aplikasi.
+
+Sama seperti Hari 1, file Nest yang umum kita generate lewat `nest` CLI. Yang tetap ditulis manual hanya file yang bentuknya sangat bergantung pada desain domain, seperti `dto` dan `model`.
 
 ## 2.5 Struktur direktori `order-service`
 
@@ -63,6 +68,7 @@ order-service/
 │   ├── app.module.ts
 │   └── modules/
 │       └── order/
+│           ├── order.enum.ts
 │           ├── dto/
 │           │   └── create-order.dto.ts
 │           ├── order.controller.ts
@@ -83,9 +89,18 @@ Order cukup menyimpan data minimum berikut:
 - `totalPrice` untuk total harga saat order dibuat
 - `status` untuk status order
 
+Supaya status tidak di-hardcode di banyak tempat, kita definisikan dulu tipe status yang valid.
+
+**File: `src/modules/order/order.enum.ts`**
+
+```typescript
+export type Status = 'pending' | 'approved' | 'cancelled';
+```
+
 **File: `src/modules/order/order.model.ts`**
 
 ```typescript
+import type { Status } from './order.enum';
 import { Table, Column, Model, DataType } from 'sequelize-typescript';
 
 @Table({ tableName: 'orders' })
@@ -103,7 +118,7 @@ export class Order extends Model<Order> {
   declare totalPrice: number;
 
   @Column({ allowNull: false, type: DataType.STRING(30), defaultValue: 'pending' })
-  declare status: string;
+  declare status: Status;
 }
 ```
 
@@ -139,6 +154,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
 import { Order } from './order.model';
 import { CreateOrderDto } from './dto/create-order.dto';
+import type { Status } from './order.enum';
 
 @Injectable()
 export class OrderService {
@@ -149,11 +165,13 @@ export class OrderService {
   }
 
   create(dto: CreateOrderDto) {
+    const status: Status = 'pending';
+
     return this.orderModel.create({
       productId: dto.productId,
       quantity: dto.quantity,
       totalPrice: 0,
-      status: 'draft',
+      status,
     });
   }
 }
@@ -182,7 +200,7 @@ export class OrderController {
 }
 ```
 
-Status `draft` sengaja dipakai untuk menandai bahwa order ini belum divalidasi ke Product Service.
+Status `pending` dipakai untuk menandai bahwa order baru saja dibuat dan belum masuk ke proses lanjutan.
 
 ## 2.8 Kenapa kita butuh `proto-definitions`
 
@@ -203,9 +221,19 @@ Alasan utamanya:
 ## 2.9 Membuat repository `proto-definitions`
 
 ```bash
-cd ../proto-definitions
+cd ../
+mkdir proto-definitions
+cd proto-definitions
+
 git init
+git branch -M main
 mkdir -p product
+```
+
+Setelah itu, buat repository kosong bernama `proto-definitions` di GitHub, lalu hubungkan folder lokal ini ke remote tersebut:
+
+```bash
+git remote add origin git@github.com:USERNAME/proto-definitions.git
 ```
 
 Untuk tahap ini, satu file proto untuk Product Service sudah cukup.
@@ -247,6 +275,14 @@ message GetProductResponse {
 
 Hari ini kita belum menghubungkan file ini ke aplikasi. Cukup pahami dulu bahwa contract sudah disiapkan sebelum dipakai.
 
+Begitu file proto sudah dibuat, commit dan push ke GitHub supaya dua service nanti mengambil contract dari sumber online yang sama:
+
+```bash
+git add .
+git commit -m "feat: add product service contract"
+git push -u origin main
+```
+
 ## 2.10 Kenapa `.proto` tidak disimpan di salah satu service saja
 
 Kalau file proto hanya disimpan di `product-service`, maka `order-service` harus menyalin atau mengambil definisi dari sana. Itu cepat membuat contract dan implementasi bercampur.
@@ -263,17 +299,25 @@ Pemisahan ini mungkin terasa lebih formal, tetapi justru membantu saat jumlah se
 
 Mulai Hari 3, snippet akan memakai path seperti `proto/product/product.proto` dari dalam masing-masing service. Jadi sebelum lanjut, buat folder itu tersedia dengan cara yang konsisten.
 
-Untuk panduan ini, pakai pendekatan ringan berikut:
+Untuk panduan ini, pakai pendekatan yang lebih realistis: kedua service mengambil contract dari repository GitHub yang sama.
 
 ```bash
 cd ../product-service
-git submodule add ../proto-definitions proto
+git submodule add git@github.com:USERNAME/proto-definitions.git proto
 
 cd ../order-service
-git submodule add ../proto-definitions proto
+git submodule add git@github.com:USERNAME/proto-definitions.git proto
 ```
 
-Kalau Anda belum ingin memakai submodule, alternatif paling sederhana adalah menyalin folder `proto-definitions` ke masing-masing service dengan nama `proto/`. Yang penting, struktur akhirnya cocok dengan snippet berikut:
+Kalau repository GitHub Anda memakai URL HTTPS, perintahnya bisa seperti ini:
+
+```bash
+git submodule add https://github.com/USERNAME/proto-definitions.git proto
+```
+
+Dengan pola ini, setiap perubahan contract bisa di-push sekali ke `proto-definitions`, lalu `product-service` dan `order-service` tinggal menarik commit submodule terbaru. Itu lebih dekat dengan workflow tim nyata dibanding mengambil submodule langsung dari folder lokal.
+
+Yang penting, struktur akhirnya cocok dengan snippet berikut:
 
 ```text
 product-service/
@@ -348,31 +392,38 @@ export class OrderModule {}
 **File: `src/app.module.ts`**
 
 ```typescript
-import { Module } from '@nestjs/common';
-import { ConfigModule, ConfigService } from '@nestjs/config';
-import { SequelizeModule } from '@nestjs/sequelize';
-import { OrderModule } from './modules/order/order.module';
-import { Order } from './modules/order/order.model';
+import { Module } from "@nestjs/common";
+import { AppController } from "./app.controller";
+import { AppService } from "./app.service";
+import { OrderModule } from "./modules/order/order.module";
+import { ConfigModule, ConfigService } from "@nestjs/config";
+import { SequelizeModule } from "@nestjs/sequelize";
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     SequelizeModule.forRootAsync({
+      imports: [ConfigModule],
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
-        dialect: 'postgres',
-        host: config.get('DB_HOST'),
-        port: Number(config.get('DB_PORT') || 5432),
-        database: config.get('DB_NAME'),
-        username: config.get('DB_USER'),
-        password: config.get('DB_PASSWORD'),
-        autoLoadModels: true,
-        synchronize: true,
-        models: [Order],
-      }),
+      useFactory: (config: ConfigService) => {
+        console.log("DB HOST:  " + config.get("DB_HOST"));
+        console.log("DB HOST process:  " + process.env.DB_HOST);
+        return {
+          dialect: "postgres",
+          host: String(config.get("DB_HOST")),
+          port: Number(config.get("DB_PORT")),
+          database: String(config.get("DB_NAME")),
+          username: String(config.get("DB_USER")),
+          password: String(config.get("DB_PASSWORD")),
+          autoLoadModels: true,
+          synchronize: true,
+        };
+      },
     }),
     OrderModule,
   ],
+  controllers: [AppController],
+  providers: [AppService],
 })
 export class AppModule {}
 ```
